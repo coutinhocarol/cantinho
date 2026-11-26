@@ -62,6 +62,7 @@ describe('/api/state', () => {
     expect(saved.lists.hobbies[0].title).toBe('Cerâmica')
     expect(saved.missed).toEqual(sampleState().missed)
     expect(saved.reprioDate).toBe('2026-10-19')
+    expect(saved.moods).toEqual(sampleState().moods)
     expect(saved.lists.indicacoes[0]).toMatchObject({ id: 'i1', title: 'Parasita', kind: 'filme', note: 'Netflix' })
   })
 
@@ -114,6 +115,20 @@ describe('/api/state', () => {
     expect(saved.missed).toEqual([])
     expect(saved.areas[0].routines[0].history).toEqual([1729300000000])
     expect(await count('event_done_dates')).toBe(0)
+  })
+
+  it('estado sem o campo de humor (app antigo) preserva os registros', async () => {
+    await client.put('/api/state', sampleState())
+    const { moods, ...old } = sampleState()
+    expect((await client.put('/api/state', old)).status).toBe(200)
+    expect((await client.get('/api/state')).body.moods).toEqual(moods)
+    expect((await client.put('/api/state', { ...old, moods: [] })).status).toBe(200)
+    expect((await client.get('/api/state')).body.moods).toEqual([])
+  })
+
+  it('recusa humor fora das três opções', async () => {
+    const s = { ...sampleState(), moods: [{ date: '2026-10-19', mood: 'otimo' }] }
+    expect((await client.put('/api/state', s)).status).toBe(422)
   })
 
   it('apagar a área mantém as tarefas, sem área', async () => {

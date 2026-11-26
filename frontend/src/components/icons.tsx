@@ -85,6 +85,12 @@ export const TAB_ICONS: Record<string, React.ReactNode> = {
       <path d="M14 3v5h5M9 13h7M9 17h5" />
     </svg>
   ),
+  humor: (
+    <svg {...base} strokeWidth="2">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 14.5s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01" />
+    </svg>
+  ),
   areas: (
     <svg {...base} strokeWidth="2">
       <circle cx="12" cy="12" r="3" />

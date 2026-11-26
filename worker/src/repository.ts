@@ -210,6 +210,19 @@ export async function replaceState(tx: Sql, userId: string, st: AppStateInput): 
   }))
   if (missedRows.length) await tx`insert into missed_events ${tx(missedRows)} on conflict (user_id, id) do nothing`
 
+  // como a pessoa se sentiu em cada dia (campo ausente: não mexe no que está salvo)
+  if (st.moods) {
+    const byDay = new Map<string, string>()
+    for (const m of st.moods) {
+      const day = isoDate(m.date)
+      if (!day) throw new StateError('Registro de humor sem data')
+      byDay.set(day, m.mood)
+    }
+    await tx`delete from mood_days where user_id = ${userId}`
+    const moodRows = [...byDay].map(([day, mood]) => ({ user_id: userId, day, mood }))
+    if (moodRows.length) await tx`insert into mood_days ${tx(moodRows)}`
+  }
+
   // dia da última repriorização das tarefas
   await tx`insert into user_state (user_id, reprio_day) values (${userId}, ${isoDate(st.reprioDate)})
     on conflict (user_id) do update set reprio_day = excluded.reprio_day`
@@ -245,7 +258,7 @@ const round = (v: number | null) => (v == null ? null : Math.round(v))
 
 /** Estado completo no formato do app, ou `null` se nada foi salvo ainda. */
 export async function loadState(tx: Sql, userId: string) {
-  const [areas, routines, checks, tasks, events, doneDates, items, notes, missed, [userState]] = await Promise.all([
+  const [areas, routines, checks, tasks, events, doneDates, items, notes, missed, moods, [userState]] = await Promise.all([
     tx<Record<string, any>[]>`select id, name, emoji, accepts_tasks, sort_order,
         ${tx.unsafe(ms('created_at'))} as created_at
       from areas where user_id = ${userId} order by sort_order, created_at`,
@@ -274,6 +287,8 @@ export async function loadState(tx: Sql, userId: string) {
         ${tx.unsafe(hhmm('start_time'))} as start_time, ${tx.unsafe(hhmm('end_time'))} as end_time,
         repeat, notes, task_ids
       from missed_events where user_id = ${userId} order by date, id`,
+    tx<{ date: string; mood: string }[]>`select ${tx.unsafe(iso('day'))} as date, mood
+      from mood_days where user_id = ${userId} order by day`,
     tx<{ reprio_day: string | null }[]>`select ${tx.unsafe(iso('reprio_day'))} as reprio_day
       from user_state where user_id = ${userId}`,
   ])
@@ -366,6 +381,7 @@ export async function loadState(tx: Sql, userId: string) {
       notes: m.notes,
       taskIds: m.task_ids ?? [],
     })),
+    moods: moods.map((m) => ({ date: m.date, mood: m.mood })),
     reprioDate: userState?.reprio_day ?? '',
   }
 }

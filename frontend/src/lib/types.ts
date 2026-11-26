@@ -2,6 +2,7 @@ export type QuadId = 'fazer' | 'agendar' | 'delegar' | 'eliminar'
 export type Repeat = 'none' | 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'yearly'
 export type ListId = 'indicacoes' | 'hobbies' | 'compras'
 export type KindId = 'filme' | 'serie' | 'livro' | 'outro'
+export type MoodId = 'bom' | 'medio' | 'ruim'
 
 interface IntervalPeriod {
   type: 'interval'
@@ -95,6 +96,13 @@ export interface Note {
   updatedAt: number
 }
 
+/** Como a pessoa se sentiu num dia (no máximo um registro por dia). */
+export interface MoodEntry {
+  /** aaaa-mm-dd */
+  date: string
+  mood: MoodId
+}
+
 export interface AppState {
   v: number
   areas: Area[]
@@ -103,6 +111,7 @@ export interface AppState {
   lists: Record<ListId, ListItem[]>
   notes: Note[]
   missed: MissedEvent[]
+  moods: MoodEntry[]
   /** Último dia (aaaa-mm-dd) em que as tarefas foram repriorizadas na matriz. */
   reprioDate: string
 }

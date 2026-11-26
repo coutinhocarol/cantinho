@@ -5,6 +5,7 @@ import type { Store } from '../lib/store'
 import { ymd } from '../lib/time'
 import { Areas } from '../views/Areas'
 import { Calendario } from '../views/Calendario'
+import { Humor } from '../views/Humor'
 import { Inicio } from '../views/Inicio'
 import { Listas } from '../views/Listas'
 import { Notas } from '../views/Notas'
@@ -19,6 +20,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'calendario', label: 'Calendário' },
   { id: 'listas', label: 'Coisinhas' },
   { id: 'notas', label: 'Notas' },
+  { id: 'humor', label: 'Humor' },
   { id: 'areas', label: 'Áreas' },
 ]
 
@@ -75,6 +77,8 @@ export default function App({
   const [dialog, setDialog] = useState<DialogState>(null)
   const [toastState, setToastState] = useState<ToastState>({ msg: '', show: false })
   const [info, setInfo] = useState<InfoState | null>(null)
+  // redesenha a tela com o passar do tempo, mesmo sem mudança nos dados
+  const [, setClock] = useState(0)
   const dragging = useRef(false)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const dialogRef = useRef<DialogState>(null)
@@ -122,11 +126,13 @@ export default function App({
     const idle = () => !dialogRef.current && !dragging.current
     const id = setInterval(() => {
       if (!idle()) return
+      setClock((n) => n + 1)
       store.refresh()
       void store.pull()
     }, 30000)
     const onVis = () => {
       if (document.hidden || !idle()) return
+      setClock((n) => n + 1)
       store.refresh()
       void store.pull()
     }
@@ -182,6 +188,7 @@ export default function App({
     calendario: <Calendario />,
     listas: <Listas />,
     notas: <Notas />,
+    humor: <Humor />,
     areas: <Areas />,
   }
 

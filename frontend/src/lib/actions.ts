@@ -1,6 +1,7 @@
 import { areaById, routineById, routineLabel, routineStatus } from './areas'
+import { MOODS, canFillMood, moodDayLabel } from './mood'
 import type { Store } from './store'
-import type { Area, AppState, CalEvent, ListId, ListItem, Note, Period, Task } from './types'
+import type { Area, AppState, CalEvent, ListId, ListItem, MoodId, Note, Period, Task } from './types'
 import { DAY, fmtDayMonth, fmtWhen, parseYmd, uid, ymd } from './time'
 
 type ToastFn = (msg: string, undo?: () => void) => void
@@ -15,6 +16,7 @@ export interface Actions {
   doneListItem(list: ListId, itemId: string, msg: string): void
   confirmMissed(id: string): void
   doneReprio(): void
+  setMood(date: string, mood: MoodId): void
   forceAll(): void
   forceDue(areaId: string, routineId: string): void
   reorderAreas(ids: string[]): void
@@ -202,6 +204,17 @@ export function createActions(store: Store, toast: ToastFn): Actions {
       toast('Repriorização checada', () =>
         commit((d) => {
           d.reprioDate = prev
+        }),
+      )
+    },
+
+    setMood(date, mood) {
+      if (!canFillMood(get(), date)) return
+      const { emoji } = MOODS.find((m) => m.id === mood)!
+      commit((d) => void d.moods.push({ date, mood }))
+      toast(`${moodDayLabel(date)} registrado: ${emoji}`, () =>
+        commit((d) => {
+          d.moods = d.moods.filter((m) => m.date !== date)
         }),
       )
     },

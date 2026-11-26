@@ -189,5 +189,9 @@ export const sampleState = () => ({
       end: '16:00', repeat: 'none', notes: 'levar exames', taskIds: ['t1'],
     },
   ],
+  moods: [
+    { date: '2026-10-18', mood: 'bom' },
+    { date: '2026-10-19', mood: 'ruim' },
+  ],
   reprioDate: '2026-10-19',
 })

@@ -90,6 +90,11 @@ const MissedEvent = z.object({
   taskIds: opt(z.array(z.string())),
 })
 
+const Mood = z.object({
+  date: z.string(),
+  mood: z.enum(['bom', 'medio', 'ruim']),
+})
+
 const list = <T extends z.ZodType>(t: T) => z.array(t).max(MAX_ITEMS).default([])
 
 export const AppStateSchema = z.object({
@@ -106,6 +111,8 @@ export const AppStateSchema = z.object({
     .default({ indicacoes: [], hobbies: [], compras: [] }),
   notes: z.array(Note).max(2_000).default([]),
   missed: list(MissedEvent),
+  // sem valor padrão: um app antigo, que não envia o campo, não pode apagar os registros
+  moods: z.array(Mood).max(MAX_ITEMS).optional(),
   reprioDate: z.string().nullish(),
 })
 

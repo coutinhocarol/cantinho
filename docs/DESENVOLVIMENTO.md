@@ -114,6 +114,7 @@ Tabelas relacionais no PostgreSQL:
 | `notes`            | páginas da aba Notas: título e texto (fotos aparecem como `[[img:id]]` numa linha)                                                                   |
 | `note_images`      | fotos coladas nas notas (reduzidas no navegador, até 3 MB cada, 500 por usuário). Ficam sem nota a que apontar? Apagadas ao salvar, depois de 1 dia  |
 | `missed_events`    | compromissos (ou dias de um que se repete) que passaram sem ser marcados como feitos; ficam na Bora até a exclusão ser confirmada                   |
+| `mood_days`        | como a pessoa se sentiu em cada dia (`bom`, `medio` ou `ruim`; um registro por dia)                                                                 |
 | `user_state`       | dia da última repriorização das tarefas (uma linha por usuário)                                                                                      |
 
 Toda linha pertence a um usuário (`user_id`, chave primária composta `user_id + id`): cada conta só

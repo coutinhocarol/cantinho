@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StateApi } from '../lib/api'
 import { emptyState } from '../lib/state'
 import { LS_KEY, Store } from '../lib/store'
@@ -56,6 +56,7 @@ const task = (id: string, title: string, areaId: string, over: Partial<Task> = {
 
 function setup(seed?: (s: AppState) => void) {
   const s = emptyState()
+  s.moods.push({ date: ymd(new Date()), mood: 'bom' })
   seed?.(s)
   localStorage.setItem(LS_KEY, JSON.stringify(s))
   const api: StateApi = { load: vi.fn(async () => null), save: vi.fn(async () => {}) }
@@ -175,6 +176,74 @@ describe('Início (Bora)', () => {
     await user.click(screen.getByRole('button', { name: 'Concluir compromisso' }))
     expect(store.getState().events).toEqual([])
     expect(screen.getByText('Compromisso concluído')).toBeInTheDocument()
+  })
+})
+
+describe('Humor', () => {
+  const day = (n: number) => ymd(new Date(2026, 10, n))
+  /** Fixa o relógio em novembro de 2026, no dia e hora dados. */
+  const at = (d: number, h: number) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, d, h))
+  }
+  afterEach(() => void vi.useRealTimers())
+  const heading = () => screen.queryByRole('heading', { name: 'Como foi seu dia' })
+
+  it('antes das 20h o dia de hoje ainda não é pendência', () => {
+    at(26, 19)
+    setup((s) => {
+      s.areas.push(area('a', 'Quarto'))
+      s.moods = []
+    })
+    expect(heading()).not.toBeInTheDocument()
+    expect(screen.getByText('Tudo certo por hoje')).toBeInTheDocument()
+  })
+
+  it('a partir das 20h fica pendente na Bora; um toque registra e dá para desfazer', async () => {
+    at(26, 20)
+    const { user, store } = setup((s) => {
+      s.areas.push(area('a', 'Quarto'))
+      s.moods = []
+    })
+    expect(screen.queryByText('Tudo certo por hoje')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mais ou menos' }))
+    expect(store.getState().moods).toEqual([{ date: day(26), mood: 'medio' }])
+    expect(screen.getByText('Tudo certo por hoje')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Desfazer' }))
+    expect(store.getState().moods).toEqual([])
+    expect(heading()).toBeInTheDocument()
+  })
+
+  it('dias esquecidos continuam pendentes, do mais antigo ao mais novo', async () => {
+    at(26, 9)
+    const { user, store } = setup((s) => void (s.moods = [{ date: day(23), mood: 'bom' }]))
+    await user.click(screen.getByRole('button', { name: 'Bom' }))
+    expect(screen.getByText('Ontem')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ruim' }))
+    expect(store.getState().moods.map((m) => m.date)).toEqual([day(23), day(24), day(25)])
+    expect(heading()).not.toBeInTheDocument()
+  })
+
+  it('cobra no máximo os 7 dias anteriores, além de hoje', () => {
+    at(26, 21)
+    setup((s) => void (s.moods = [{ date: day(1), mood: 'bom' }]))
+    expect(within(heading()!.parentElement!).getByText('8')).toBeInTheDocument()
+  })
+
+  it('a aba mostra o histórico do mês e não deixa trocar um dia já preenchido', async () => {
+    at(26, 21)
+    const { user } = setup((s) => void (s.moods = [{ date: day(26), mood: 'ruim' }]))
+    await goTo(user, 'Humor')
+    const picker = () => screen.queryByRole('group', { name: 'Como foi o dia' })
+    expect(screen.getByRole('button', { name: '26/11: Ruim' })).toHaveTextContent('😞')
+    expect(screen.getByText('😞 Ruim: 1')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '26/11: Ruim' }))
+    expect(picker()).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '25/11' }))
+    expect(picker()).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '10/11' }))
+    expect(picker()).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '27/11' })).toBeDisabled()
   })
 })
 

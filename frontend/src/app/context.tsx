@@ -3,7 +3,7 @@ import type { Actions } from '../lib/actions'
 import type { Store } from '../lib/store'
 import type { AppState, ListId } from '../lib/types'
 
-export type TabId = 'inicio' | 'quadro' | 'calendario' | 'listas' | 'notas' | 'areas'
+export type TabId = 'inicio' | 'quadro' | 'calendario' | 'listas' | 'notas' | 'humor' | 'areas'
 
 export interface UiState {
   tview: 'area' | 'matriz'
