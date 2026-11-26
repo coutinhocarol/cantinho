@@ -84,7 +84,7 @@ export function Humor() {
                   <button
                     key={k}
                     type="button"
-                    className={`mood-day${k === today ? ' today' : ''}`}
+                    className={`mood-day${k === today ? ' today' : ''}${m ? ` m-${m.id}` : ''}`}
                     aria-label={m ? `${date}: ${m.label}` : date}
                     aria-pressed={k === sel}
                     disabled={k > today}
@@ -104,7 +104,7 @@ export function Humor() {
           </div>
           <div className="mood-sum" aria-label="Resumo do mês">
             {MOODS.map((m) => (
-              <span className="chip" key={m.id}>
+              <span className={`chip m-${m.id}`} key={m.id}>
                 {`${m.emoji} ${m.label}: ${days.filter((k) => moodOf(state, k)?.id === m.id).length}`}
               </span>
             ))}

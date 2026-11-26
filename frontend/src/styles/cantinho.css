@@ -632,6 +632,12 @@ textarea.note-block.last{flex:1 1 auto}
 .mood-day[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--accent)}
 .mood-emo{font-size:24px;line-height:1.2;min-height:29px}
 .mood-sum{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+/* cor do dia no calendário e na legenda: misturada ao fundo, serve nos temas claros e no escuro */
+.mood-wrap .m-bom{background:color-mix(in srgb,#35a860 48%,var(--surface))}
+.mood-wrap .m-medio{background:color-mix(in srgb,#f5c518 55%,var(--surface))}
+.mood-wrap .m-ruim{background:color-mix(in srgb,#e0463c 48%,var(--surface))}
+.mood-sum .chip{color:var(--ink);border-color:transparent}
+.mood-day[class*="m-"][aria-pressed="true"]{box-shadow:inset 0 0 0 3px var(--ink)}
 
 /* ---------- aparência ---------- */
 .icon-btn{padding:8px 10px}
