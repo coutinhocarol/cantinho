@@ -612,6 +612,16 @@ textarea.note-block.last{flex:1 1 auto}
   .notes-hint{display:none}
 }
 
+/* ---------- compras: prioridades ---------- */
+.zone{border:1px dashed transparent;border-radius:16px;padding:6px 8px;margin:0 -9px 8px}
+.zone h3{font-size:14px;font-weight:600;color:var(--muted);margin:4px 0 0;display:flex;align-items:center;gap:8px}
+.zone.pri{background:var(--rose-tint)}
+.zone.pri h3{color:var(--rose-ink)}
+.zone.drop{border-color:var(--accent);background:var(--accent-tint)}
+.zone .task .grip{align-self:center}
+.zone .task.dragging{position:relative;z-index:20;background:var(--surface);border:1px solid var(--accent);border-radius:14px;padding-left:10px;box-shadow:0 18px 34px -14px rgba(0,0,0,.38)}
+.zone-empty{margin:6px 0;font-size:13px;color:var(--muted)}
+
 /* ---------- humor ---------- */
 .mood-sec{margin-bottom:36px}
 .mood-row{flex-wrap:wrap}

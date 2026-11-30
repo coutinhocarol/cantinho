@@ -8,6 +8,8 @@ export interface ListDef {
   empty: string
   done: string
   kinds?: boolean
+  /** Separa os itens em prioritários e não prioritários (arrastando). */
+  priorities?: boolean
 }
 
 export const LISTS: ListDef[] = [
@@ -35,6 +37,7 @@ export const LISTS: ListDef[] = [
     ph: 'Adicionar item…',
     empty: 'Nada na lista de compras ainda.',
     done: 'Compra concluída',
+    priorities: true,
   },
 ]
 

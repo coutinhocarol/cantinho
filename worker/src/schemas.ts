@@ -67,6 +67,7 @@ const ListItem = z.object({
   createdAt: opt(num),
   kind: opt(z.string()),
   note: opt(z.string()),
+  priority: opt(z.boolean()),
 })
 
 const Note = z.object({

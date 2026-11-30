@@ -158,6 +158,7 @@ export async function replaceState(tx: Sql, userId: string, st: AppStateInput): 
       title: it.title,
       kind: it.kind || null,
       note: it.note || null,
+      priority: !!it.priority,
       created_at: ts(it.createdAt) ?? new Date(),
     })),
   )
@@ -170,7 +171,8 @@ export async function replaceState(tx: Sql, userId: string, st: AppStateInput): 
   if (items.length)
     await tx`insert into list_items ${tx(items)}
       on conflict (user_id, id) do update set list_name = excluded.list_name, title = excluded.title,
-        kind = excluded.kind, note = excluded.note, created_at = excluded.created_at`
+        kind = excluded.kind, note = excluded.note, priority = excluded.priority,
+        created_at = excluded.created_at`
 
   // notas
   const noteRows = st.notes.map((n) => ({
@@ -278,7 +280,8 @@ export async function loadState(tx: Sql, userId: string) {
       from events where user_id = ${userId} order by created_at, id`,
     tx<{ event_id: string; d: string }[]>`select event_id, ${tx.unsafe(iso('done_date'))} as d
       from event_done_dates where user_id = ${userId} order by done_date`,
-    tx<Record<string, any>[]>`select id, list_name, title, kind, note, ${tx.unsafe(ms('created_at'))} as created_at
+    tx<Record<string, any>[]>`select id, list_name, title, kind, note, priority,
+        ${tx.unsafe(ms('created_at'))} as created_at
       from list_items where user_id = ${userId} order by created_at, id`,
     tx<Record<string, any>[]>`select id, title, body, ${tx.unsafe(ms('created_at'))} as created_at,
         ${tx.unsafe(ms('updated_at'))} as updated_at
@@ -313,6 +316,7 @@ export async function loadState(tx: Sql, userId: string) {
       createdAt: round(i.created_at),
       ...(i.kind ? { kind: i.kind } : {}),
       ...(i.note ? { note: i.note } : {}),
+      ...(i.priority ? { priority: true } : {}),
     })
   }
 

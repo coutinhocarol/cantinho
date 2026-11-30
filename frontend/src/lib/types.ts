@@ -85,6 +85,8 @@ export interface ListItem {
   createdAt: number
   kind?: KindId | ''
   note?: string
+  /** Só nas Compras: ausente = não prioritário. */
+  priority?: boolean
 }
 
 /** Página de anotações em texto. */

@@ -110,7 +110,7 @@ Tabelas relacionais no PostgreSQL:
 | `tasks`            | título, quadrante, prazo, notas. FK → `areas` e → `events` com `ON DELETE SET NULL`: **apagar uma área não apaga as tarefas, elas ficam "sem área"** |
 | `events`           | compromissos (data, horário, dia inteiro, repetição)                                                                                                 |
 | `event_done_dates` | dias concluídos de compromissos que se repetem (FK → `events`)                                                                                       |
-| `list_items`       | Indicações e Hobbies                                                                                                                                 |
+| `list_items`       | Indicações, Hobbies e Compras (com a prioridade)                                                                                                                                 |
 | `notes`            | páginas da aba Notas: título e texto (fotos aparecem como `[[img:id]]` numa linha)                                                                   |
 | `note_images`      | fotos coladas nas notas (reduzidas no navegador, até 3 MB cada, 500 por usuário). Ficam sem nota a que apontar? Apagadas ao salvar, depois de 1 dia  |
 | `missed_events`    | compromissos (ou dias de um que se repete) que passaram sem ser marcados como feitos; ficam na Bora até a exclusão ser confirmada                   |

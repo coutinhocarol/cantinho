@@ -14,6 +14,7 @@ export interface Actions {
   addListItem(list: ListId, title: string): void
   addListItems(list: ListId, titles: string[], doneMsg: string): void
   doneListItem(list: ListId, itemId: string, msg: string): void
+  setPriority(list: ListId, itemId: string, priority: boolean): void
   confirmMissed(id: string): void
   doneReprio(): void
   setMood(date: string, mood: MoodId): void
@@ -180,6 +181,16 @@ export function createActions(store: Store, toast: ToastFn): Actions {
           d.lists[list].sort(byCreated)
         }),
       )
+    },
+
+    setPriority(list, itemId, priority) {
+      const it = (get().lists[list] || []).find((x) => x.id === itemId)
+      if (!it || !!it.priority === priority) return
+      commit((d) => {
+        const x = d.lists[list].find((y) => y.id === itemId)!
+        if (priority) x.priority = true
+        else delete x.priority
+      })
     },
 
     confirmMissed(id) {

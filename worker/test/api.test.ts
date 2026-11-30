@@ -90,6 +90,19 @@ describe('/api/state', () => {
     expect(await count('list_items')).toBe(3)
   })
 
+  it('guarda a prioridade dos itens das compras', async () => {
+    const compras = [
+      { id: 'c1', title: 'Leite', createdAt: 1729000000003 },
+      { id: 'c2', title: 'Sabão', priority: true, createdAt: 1729000000004 },
+    ]
+    const s = sampleState()
+    await client.put('/api/state', { ...s, lists: { ...s.lists, compras } })
+    expect((await client.get('/api/state')).body.lists.compras).toEqual(compras)
+    const moved = [{ ...compras[0], priority: true }, { id: 'c2', title: 'Sabão', createdAt: 1729000000004 }]
+    await client.put('/api/state', { ...s, lists: { ...s.lists, compras: moved } })
+    expect((await client.get('/api/state')).body.lists.compras).toEqual(moved)
+  })
+
   it('salvar duas vezes dá o mesmo resultado', async () => {
     await client.put('/api/state', sampleState())
     const first = (await client.get('/api/state')).body

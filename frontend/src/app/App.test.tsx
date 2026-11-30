@@ -828,6 +828,67 @@ describe('Coisinhas', () => {
   })
 })
 
+describe('Compras: prioridades', () => {
+  const seed = (s: AppState) =>
+    void s.lists.compras.push(
+      { id: 'a', title: 'Leite', createdAt: 1 },
+      { id: 'b', title: 'Sabão', createdAt: 2, priority: true },
+    )
+  const zone = (name: string) => screen.getByRole('group', { name })
+  const grip = (title: string) => screen.getByRole('button', { name: new RegExp(`^Mover ${title}\\.`) })
+  const drag = (title: string, to: Element | null, finish: 'pointerUp' | 'pointerCancel' = 'pointerUp') => {
+    document.elementsFromPoint = () => (to ? [to] : [])
+    fireEvent.pointerDown(grip(title), { pointerId: 1, pointerType: 'touch', clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(document, { pointerId: 1, clientX: 10, clientY: 200 })
+    fireEvent[finish](document, { pointerId: 1 })
+  }
+
+  it('separa os itens em prioritários e não prioritários', async () => {
+    const { user } = setup(seed)
+    await goTo(user, 'Coisinhas')
+    expect(within(zone('Prioritários')).getByText('Sabão')).toBeInTheDocument()
+    expect(within(zone('Não prioritários')).getByText('Leite')).toBeInTheDocument()
+  })
+
+  it('arrastar muda o item de grupo, nos dois sentidos', async () => {
+    const { user, store } = setup(seed)
+    await goTo(user, 'Coisinhas')
+    drag('Leite', zone('Prioritários'))
+    expect(store.getState().lists.compras[0].priority).toBe(true)
+    expect(within(zone('Prioritários')).getByText('Leite')).toBeInTheDocument()
+    drag('Leite', zone('Não prioritários'))
+    expect(store.getState().lists.compras[0]).not.toHaveProperty('priority')
+  })
+
+  it('soltar fora dos grupos ou ter o toque cancelado não muda nada', async () => {
+    const { user, store } = setup(seed)
+    await goTo(user, 'Coisinhas')
+    drag('Leite', null)
+    drag('Leite', zone('Prioritários'), 'pointerCancel')
+    expect(store.getState().lists.compras[0]).not.toHaveProperty('priority')
+  })
+
+  it('pelo teclado, as setas movem entre os grupos', async () => {
+    const { user, store } = setup(seed)
+    await goTo(user, 'Coisinhas')
+    grip('Leite').focus()
+    await user.keyboard('{ArrowUp}')
+    expect(store.getState().lists.compras[0].priority).toBe(true)
+    expect(grip('Leite')).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(store.getState().lists.compras[0]).not.toHaveProperty('priority')
+  })
+
+  it('item novo entra como não prioritário; as outras listas não têm grupos', async () => {
+    const { user, store } = setup(seed)
+    await goTo(user, 'Coisinhas')
+    await user.type(screen.getAllByRole('textbox')[2], 'Pão{Enter}')
+    expect(store.getState().lists.compras[2]).not.toHaveProperty('priority')
+    expect(within(zone('Não prioritários')).getByText('Pão')).toBeInTheDocument()
+    expect(screen.getAllByRole('group')).toHaveLength(2)
+  })
+})
+
 describe('Bora: novas pendências', () => {
   const day = (n: number) => ymd(new Date(Date.now() + n * DAY))
 
