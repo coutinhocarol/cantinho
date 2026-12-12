@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { AreaDialog } from '../dialogs/AreaDialog'
 import { AppearanceDialog } from '../dialogs/AppearanceDialog'
 import { EventDialog } from '../dialogs/EventDialog'
-import { ListItemDialog, MoveDialog, ScheduleDialog } from '../dialogs/SmallDialogs'
+import { ListItemDialog, ScheduleDialog } from '../dialogs/SmallDialogs'
 import { TaskDialog } from '../dialogs/TaskDialog'
 import { useApp } from './context'
 
@@ -20,8 +20,6 @@ function Content() {
       return <ListItemDialog list={dialog.list} id={dialog.id} />
     case 'schedule':
       return <ScheduleDialog taskId={dialog.taskId} />
-    case 'move':
-      return <MoveDialog taskId={dialog.taskId} />
     case 'appearance':
       return <AppearanceDialog />
   }

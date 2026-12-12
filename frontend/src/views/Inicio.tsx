@@ -1,12 +1,13 @@
-import type { ReactNode } from 'react'
 import { useApp } from '../app/context'
-import { Flower, IconCheck, IconNote, IconPlus } from '../components/icons'
+import { Flower, IconCheck, IconGrip, IconNote, IconPlus } from '../components/icons'
 import { MoodPicker } from '../components/MoodPicker'
+import { SortableList } from '../components/SortableList'
+import type { SortGripProps } from '../components/SortableList'
 import { LinkedTasks, TaskTags } from '../components/taskParts'
-import { acceptsTasks, areaById, routineLabel, routineStatus, sortedAreas, taskAreas } from '../lib/areas'
+import { acceptsTasks, routineLabel, routineStatus, sortedAreas, taskAreas } from '../lib/areas'
 import { REPEAT_LABEL, evTimeText, eventsOn, isEvDone } from '../lib/events'
 import { MOOD_BACK_DAYS, MOOD_HOUR, moodDayLabel, pendingMoodDays } from '../lib/mood'
-import { organizeTasks, pendingTasks } from '../lib/tasks'
+import { sortedTasks } from '../lib/tasks'
 import type { Area, AreaStatus, MissedEvent, Routine, Task } from '../lib/types'
 import { fmtDayMonth, parseYmd, rel, ymd } from '../lib/time'
 
@@ -59,7 +60,7 @@ function StatusLine({ r, st }: { r: Routine; st: AreaStatus }) {
 }
 
 function AreaRow({ a, r, st }: { a: Area; r: Routine; st: AreaStatus }) {
-  const { actions, state, setTab, setUi } = useApp()
+  const { actions, state, setTab } = useApp()
   const open = state.tasks.filter((t) => t.areaId === a.id).length
   return (
     <div className={`area-row ${st.due ? 'due' : ''}`}>
@@ -71,10 +72,7 @@ function AreaRow({ a, r, st }: { a: Area; r: Routine; st: AreaStatus }) {
           <button
             type="button"
             className="nav-pill"
-            onClick={() => {
-              setUi({ tview: 'area' })
-              setTab('quadro')
-            }}
+            onClick={() => setTab('quadro')}
           >
             {`Checar suas tarefas${open ? ` (${open})` : ''}`}
           </button>
@@ -92,7 +90,7 @@ function AreaRow({ a, r, st }: { a: Area; r: Routine; st: AreaStatus }) {
   )
 }
 
-function TaskRow({ t }: { t: Task }) {
+function TaskRow({ t, grip }: { t: Task; grip?: SortGripProps }) {
   const c = useApp()
   return (
     <div className="task">
@@ -108,9 +106,14 @@ function TaskRow({ t }: { t: Task }) {
           <button className="task-title" onClick={() => c.openDialog({ kind: 'task', id: t.id })}>
             {t.title}
           </button>
-          <TaskTags c={c} t={t} />
+          <TaskTags c={c} t={t} showArea />
         </div>
       </div>
+      {grip ? (
+        <button type="button" className="grip" {...grip}>
+          <IconGrip />
+        </button>
+      ) : null}
     </div>
   )
 }
@@ -162,61 +165,26 @@ const Count = ({ n }: { n: number }) => <span className={`count${n ? '' : ' g'}`
 
 export function Inicio() {
   const c = useApp()
-  const { state, actions, openDialog, setTab, setUi } = c
+  const { state, actions, openDialog } = c
   const now = Date.now()
   const areas = sortedAreas(state).flatMap((a) =>
     a.routines.map((r) => ({ a, r, st: routineStatus(r, now) })),
   )
   const due = areas.filter((x) => x.st.due).sort((x, y) => (x.st.since || 0) - (y.st.since || 0))
-  const pend = pendingTasks(state)
-  const org = organizeTasks(state)
-  const openCount = state.tasks.length
-  const byDue = (x: Task, y: Task) => (x.due || '9').localeCompare(y.due || '9')
-  const orgOrdered = [
-    ...sortedAreas(state).flatMap((a) => org.filter((t) => t.areaId === a.id).sort(byDue)),
-    ...org.filter((t) => !areaById(state, t.areaId)).sort(byDue), // tarefas sem área, no fim
-  ]
-  const orgList = [
-    ...orgOrdered.filter((t) => t.quad === 'agendar'),
-    ...orgOrdered.filter((t) => !t.quad),
-  ]
+  const tasks = sortedTasks(state)
   const tk = ymd(new Date())
   const evPend = eventsOn(state, tk).filter((e) => !isEvDone(e, tk))
   const missed = [...state.missed].sort((x, y) => x.date.localeCompare(y.date))
-  const reprioPending = openCount > 0 && state.reprioDate !== tk
   const moodDays = pendingMoodDays(state)
   const hr = new Date().getHours()
   const hi = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite'
-
-  let tasksNode: ReactNode
-  if (!pend.length) tasksNode = <p className="sub">Nenhuma tarefa pendente.</p>
-  else {
-    const aPos = Object.fromEntries(sortedAreas(state).map((a, i) => [a.id, i]))
-    const qRank = (q: Task['quad']) => (q === 'fazer' ? 0 : q === 'delegar' ? 1 : 2)
-    const ordered = [...pend].sort(
-      (x, y) =>
-        (x.due || '9').localeCompare(y.due || '9') ||
-        qRank(x.quad) - qRank(y.quad) ||
-        (aPos[x.areaId] ?? 1e9) - (aPos[y.areaId] ?? 1e9) ||
-        (x.createdAt || 0) - (y.createdAt || 0),
-    )
-    tasksNode = (
-      <div>
-        {ordered.map((t) => (
-          <TaskRow key={t.id} t={t} />
-        ))}
-      </div>
-    )
-  }
 
   const allClear =
     state.areas.length > 0 &&
     !evPend.length &&
     !due.length &&
-    !pend.length &&
-    !org.length &&
+    !tasks.length &&
     !missed.length &&
-    !reprioPending &&
     !moodDays.length
 
   const areasNode = !state.areas.length ? (
@@ -333,93 +301,46 @@ export function Inicio() {
                 </div>
                 {evNode}
               </div>
-              <>
-                <div className="hg-reprio">
-                  <div className="sec-head">
-                    <h2>Repriorizar tarefas</h2>
-                    <Count n={reprioPending ? 1 : 0} />
-                    <InfoButton text="Todo dia, revise a matriz de priorização: o que mudou de quadrante, o que já pode ser eliminado. Toque em Checar depois de revisar; amanhã a pendência volta. Só aparece quando há tarefas em aberto." />
-                  </div>
-                  {!openCount ? (
-                    <p className="sub">Nenhuma tarefa para repriorizar.</p>
-                  ) : reprioPending ? (
-                    <div className="area-row due">
-                      <div className="area-txt">
-                        <b>Revisar a matriz de priorização</b>
-                        <span className="late">Para hoje</span>
-                        <button
-                          type="button"
-                          className="nav-pill"
-                          onClick={() => {
-                            setUi({ tview: 'matriz' })
-                            setTab('quadro')
-                          }}
-                        >
-                          Abrir matriz
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        className="check-btn"
-                        onClick={actions.doneReprio}
-                        aria-label="Checar repriorização"
-                      >
-                        <IconCheck />
-                        <span>Checar</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <p className="sub">Tarefas repriorizadas hoje.</p>
-                  )}
+              <div className="hg-tasks">
+                <div className="sec-head">
+                  <h2>Tarefas</h2>
+                  <Count n={tasks.length} />
+                  <InfoButton text="Todas as tarefas em aberto, na ordem que você escolher: arraste pela alça (ou use as setas do teclado) para subir ou descer. As novas entram no fim da lista. Prazo vencido ou de hoje ganha o alerta ⚠️." />
                 </div>
-                <div className="hg-pend">
-                  <div className="sec-head">
-                    <h2>Tarefas pendentes</h2>
-                    <Count n={pend.length} />
-                    <InfoButton text="Mostra as tarefas dos quadrantes Fazer e Simplificar e também qualquer tarefa com prazo vencido ou até depois de amanhã, em qualquer quadrante. Prazo vencido ou de hoje ganha o alerta ⚠️. Ordem: pelo prazo (sem prazo por último) e, com o mesmo prazo, Fazer, depois Simplificar, depois os demais quadrantes." />
-                  </div>
-                  {tasksNode}
+                {tasks.length ? (
+                  <SortableList
+                    items={tasks}
+                    label={(t) => t.title}
+                    onReorder={actions.reorderTasks}
+                    row={(t, grip) => <TaskRow t={t} grip={grip} />}
+                  />
+                ) : (
+                  <p className="sub">Nenhuma tarefa.</p>
+                )}
+              </div>
+              <div className="missed-sec hg-missed">
+                <div className="sec-head">
+                  <h2>Compromissos que ficaram pra trás</h2>
+                  <Count n={missed.length} />
+                  <InfoButton text="Compromissos cujo dia passou sem serem marcados como feitos. O sistema os tirou do calendário (num compromisso que se repete, só aquele dia; a série continua). Confirme a exclusão de cada um depois de decidir o que fazer: se ainda vale, crie de novo no Calendário." />
                 </div>
-                <div className="missed-sec hg-missed">
-                  <div className="sec-head">
-                    <h2>Compromissos que ficaram pra trás</h2>
-                    <Count n={missed.length} />
-                    <InfoButton text="Compromissos cujo dia passou sem serem marcados como feitos. O sistema os tirou do calendário (num compromisso que se repete, só aquele dia; a série continua). Confirme a exclusão de cada um depois de decidir o que fazer: se ainda vale, crie de novo no Calendário." />
+                {missed.length ? (
+                  <div className="missed-list">
+                    {missed.map((m) => (
+                      <MissedRow key={m.id} m={m} />
+                    ))}
                   </div>
-                  {missed.length ? (
-                    <div className="missed-list">
-                      {missed.map((m) => (
-                        <MissedRow key={m.id} m={m} />
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="sub">Nenhum compromisso ficou pra trás.</p>
-                  )}
-                </div>
-              </>
-              <div>
+                ) : (
+                  <p className="sub">Nenhum compromisso ficou pra trás.</p>
+                )}
+              </div>
+              <div className="hg-areas">
                 <div className="sec-head">
                   <h2>Áreas para olhar</h2>
                   <Count n={due.length} />
                   <InfoButton text="Mostra as rotinas das áreas que já venceram: passaram os dias combinados desde a última checagem, ou chegou o dia e o horário da semana. A pendente há mais tempo vem primeiro. Checar recomeça a contagem." />
                 </div>
                 {areasNode}
-              </div>
-              <div>
-                <div className="sec-head">
-                  <h2>Tarefas a organizar</h2>
-                  <Count n={org.length} />
-                  <InfoButton text="Mostra as tarefas sem classificação e as do quadrante Agendar que ainda não estão ligadas a um compromisso do calendário (as que já têm prazo próximo vão para Tarefas pendentes)." />
-                </div>
-                {org.length ? (
-                  <div>
-                    {orgList.map((t) => (
-                      <TaskRow key={t.id} t={t} />
-                    ))}
-                  </div>
-                ) : (
-                  <p className="sub">Nada para organizar.</p>
-                )}
               </div>
             </div>
           )}

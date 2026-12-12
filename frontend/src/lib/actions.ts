@@ -1,5 +1,6 @@
 import { areaById, routineById, routineLabel, routineStatus } from './areas'
 import { MOODS, canFillMood, moodDayLabel } from './mood'
+import { sortedTasks } from './tasks'
 import type { Store } from './store'
 import type { Area, AppState, CalEvent, ListId, ListItem, MoodId, Note, Period, Task } from './types'
 import { DAY, fmtDayMonth, fmtWhen, parseYmd, uid, ymd } from './time'
@@ -16,7 +17,7 @@ export interface Actions {
   doneListItem(list: ListId, itemId: string, msg: string): void
   setPriority(list: ListId, itemId: string, priority: boolean): void
   confirmMissed(id: string): void
-  doneReprio(): void
+  reorderTasks(ids: string[]): void
   setMood(date: string, mood: MoodId): void
   forceAll(): void
   forceDue(areaId: string, routineId: string): void
@@ -207,14 +208,16 @@ export function createActions(store: Store, toast: ToastFn): Actions {
       )
     },
 
-    doneReprio() {
-      const prev = get().reprioDate
-      commit((d) => {
-        d.reprioDate = ymd(new Date())
-      })
-      toast('Repriorização checada', () =>
-        commit((d) => {
-          d.reprioDate = prev
+    reorderTasks(ids) {
+      const now = sortedTasks(get())
+      if (ids.length === now.length && ids.every((id, i) => now[i].id === id)) {
+        store.refresh()
+        return
+      }
+      commit((d) =>
+        ids.forEach((id, i) => {
+          const t = d.tasks.find((x) => x.id === id)
+          if (t) t.order = i + 1
         }),
       )
     },
@@ -348,10 +351,10 @@ export function createActions(store: Store, toast: ToastFn): Actions {
         const f = ex[3].id
         const base = { notes: '', due: '', createdAt: now }
         s.tasks.push(
-          { id: uid(), title: 'Trocar a roupa de cama', quad: 'fazer', areaId: q, ...base },
-          { id: uid(), title: 'Organizar o guarda-roupa', quad: 'agendar', areaId: q, ...base },
+          { id: uid(), title: 'Trocar a roupa de cama', areaId: q, ...base },
+          { id: uid(), title: 'Organizar o guarda-roupa', areaId: q, ...base },
           { id: uid(), title: 'Descongelar o freezer', areaId: c, ...base },
-          { id: uid(), title: 'Pagar a fatura do cartão', quad: 'fazer', areaId: f, ...base },
+          { id: uid(), title: 'Pagar a fatura do cartão', areaId: f, ...base },
         )
         const dk = (n: number) => ymd(new Date(Date.now() + n * DAY))
         s.lists.indicacoes.push(

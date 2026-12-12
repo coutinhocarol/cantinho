@@ -50,8 +50,8 @@ describe('/api/state', () => {
     expect(saved.areas.map((a: any) => a.order)).toEqual([0, 1])
 
     const [t1, t2] = saved.tasks
-    expect([t1.quad, t1.due, t1.eventId, t1.notes]).toEqual(['agendar', '2026-10-25', 'e1', 'lençol azul'])
-    expect([t2.quad, t2.due, 'eventId' in t2]).toEqual(['', '', false])
+    expect([t1.order, t1.due, t1.eventId, t1.notes]).toEqual([2, '2026-10-25', 'e1', 'lençol azul'])
+    expect([t2.order, t2.due, 'eventId' in t2]).toEqual([0, '', false])
 
     const [e1, e2] = saved.events
     expect([e1.start, e1.end, e1.repeat]).toEqual(['19:00', '20:00', 'weekly'])
@@ -61,7 +61,7 @@ describe('/api/state', () => {
     expect(saved.notes).toEqual(sampleState().notes)
     expect(saved.lists.hobbies[0].title).toBe('Cerâmica')
     expect(saved.missed).toEqual(sampleState().missed)
-    expect(saved.reprioDate).toBe('2026-10-19')
+    expect(saved).not.toHaveProperty('reprioDate')
     expect(saved.moods).toEqual(sampleState().moods)
     expect(saved.lists.indicacoes[0]).toMatchObject({ id: 'i1', title: 'Parasita', kind: 'filme', note: 'Netflix' })
   })
@@ -171,7 +171,7 @@ describe('/api/state', () => {
     s.tasks[1].areaId = ''
     expect((await client.put('/api/state', s)).status).toBe(200)
     const t2 = (await client.get('/api/state')).body.tasks[1]
-    expect([t2.areaId, t2.title]).toEqual(['', 'Sem classificação'])
+    expect([t2.areaId, t2.title]).toEqual(['', 'Sem ordem definida'])
   })
 
   it('remover um compromisso desliga as tarefas dele', async () => {

@@ -38,7 +38,6 @@ const calViewOf = (v: string | null): UiState['calView'] =>
 function initialUi(): UiState {
   const t = new Date()
   return {
-    tview: ls('cantinho-tview') === 'matriz' ? 'matriz' : 'area',
     calView: calViewOf(ls('cantinho-calview')),
     calSel: ymd(t),
     calMonth: { y: t.getFullYear(), m: t.getMonth() },

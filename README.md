@@ -26,8 +26,8 @@ promessa guiou todas as decisões do produto.
 
 | Aba            | Para que serve                                                                                                                                                                                       |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Bora**       | A tela do dia: compromissos de hoje, áreas a checar, repriorização das tarefas, tarefas pendentes e o que precisa ser organizado.                                                              |
-| **Tarefas**    | Por área da vida ou na **matriz de priorização** (Fazer, Agendar, Simplificar, Eliminar), com arrastar e soltar.                                                                                     |
+| **Bora**       | A tela do dia: compromissos de hoje, áreas a checar, todas as tarefas em aberto, na ordem que você escolher arrastando.                                                                        |
+| **Tarefas**    | Quadro por área da vida, com arrastar e soltar. A ordem das tarefas é a mesma da Bora.                                                                                                              |
 | **Calendário** | Visão de mês e de semana, com compromissos únicos ou que se repetem. Tarefas podem ser ligadas a um compromisso.                                                                                     |
 | **Humor**      | Como você se sentiu em cada dia: no fim do dia, um toque em 😊, 😐 ou 😞. O dia sem registro aparece na Bora, e o mês inteiro fica num calendário. |
 | **Áreas**      | Partes da rotina que pedem atenção periódica: "limpeza da casa a cada 3 dias", "finanças a cada 30 dias", "estudar toda sexta às 7h". Uma área pode ter várias rotinas, cada uma com a própria periodicidade (ex.: Quarto, com arrumação rápida todo dia e limpeza geral toda semana). Quando o prazo de uma rotina vence, ela aparece na Bora para ser checada. |
@@ -36,8 +36,6 @@ promessa guiou todas as decisões do produto.
 
 <p>
   <img src="docs/img/bora-celular-escuro.png" alt="Bora no celular, modo escuro" width="300">
-  &nbsp;&nbsp;
-  <img src="docs/img/matriz-tablet.png" alt="Matriz de priorização no tablet" width="520">
 </p>
 
 ## Decisões de produto que sustentam a promessa
@@ -46,15 +44,12 @@ Antes de mexer no código, mapeei o sistema inteiro para achar tudo que podia fi
 Bora). Cada lacuna virou uma regra:
 
 - **Prazo vencido não passa despercebido.** Tarefa atrasada ou com prazo hoje ganha o mesmo alerta
-  em todas as telas. Tarefa com prazo até depois de amanhã sobe para as pendentes, em qualquer
-  quadrante.
+  em todas as telas. Tarefas aparecem todas na Bora, na ordem escolhida.
 - **Nada some em silêncio.** Um compromisso que passou sem ser marcado como feito não é apagado:
   fica na Bora até a pessoa confirmar a exclusão. Vale também para cada dia perdido de um
   compromisso que se repete.
-- **Revisão diária obrigatória.** Repriorizar as tarefas na matriz é uma pendência que volta todo
-  dia na Bora.
-- **A mensagem "Tudo certo por hoje" é honesta.** Só aparece quando compromissos, áreas, tarefas,
-  e revisões estão em dia.
+- **A mensagem "Tudo certo por hoje" é honesta.** Só aparece quando compromissos, áreas, tarefas
+  e humor estão em dia.
 - **O que está pendente continua pendente.** A Bora é calculada a partir da data de hoje: ficar
   dias sem abrir o app não perde nada, e a área mostra "pendente há 6 dias".
 - **Consistência de interface.** Revisei botões e textos para que a mesma ação tenha o mesmo nome e o

@@ -42,7 +42,7 @@ const Task = z.object({
   areaId: opt(z.string()),
   notes: opt(z.string()),
   due: opt(z.string()),
-  quad: opt(z.string()),
+  order: opt(num),
   createdAt: opt(num),
   eventId: opt(z.string()),
 })
@@ -114,7 +114,6 @@ export const AppStateSchema = z.object({
   missed: list(MissedEvent),
   // sem valor padrão: um app antigo, que não envia o campo, não pode apagar os registros
   moods: z.array(Mood).max(MAX_ITEMS).optional(),
-  reprioDate: z.string().nullish(),
 })
 
 export type AppStateInput = z.infer<typeof AppStateSchema>

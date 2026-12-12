@@ -82,7 +82,7 @@ describe('Início (Bora)', () => {
   it('mostra o cumprimento e as seções do dia', () => {
     setup((s) => void s.areas.push(area('a', 'Quarto', { lastDone: null })))
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^(Bom dia|Boa tarde|Boa noite)!$/)
-    for (const h of ['Compromissos de hoje', 'Áreas para olhar', 'Tarefas pendentes', 'Tarefas a organizar'])
+    for (const h of ['Compromissos de hoje', 'Áreas para olhar', 'Tarefas'])
       expect(screen.getByRole('heading', { name: h })).toBeInTheDocument()
   })
 
@@ -112,34 +112,29 @@ describe('Início (Bora)', () => {
     expect(screen.getByText('Ainda não checada')).toBeInTheDocument()
   })
 
-  it('tarefas Fazer/Simplificar ficam em pendentes; sem classificação vai para organizar', () => {
-    setup((s) => {
+  it('todas as tarefas aparecem em "Tarefas", na ordem escolhida (a nova vai pro fim)', async () => {
+    const { user, store } = setup((s) => {
       s.areas.push(area('a', 'Quarto'))
       s.tasks.push(
-        task('1', 'Lavar roupa', 'a', { quad: 'fazer' }),
-        task('2', 'Simplificar contas', 'a', { quad: 'delegar' }),
-        task('3', 'Pensar na viagem', 'a'),
-        task('4', 'Planejar mudança', 'a', { quad: 'agendar' }),
-        task('5', 'Cortar assinaturas', 'a', { quad: 'eliminar' }),
+        task('1', 'Lavar roupa', 'a', { order: 1 }),
+        task('2', 'Pensar na viagem', '', { order: 2 }),
+        task('3', 'Cortar assinaturas', 'a', { order: 3 }),
       )
     })
-    const pend = screen.getByRole('heading', { name: 'Tarefas pendentes' }).closest('div')!.parentElement!
-    expect(within(pend).getByText('Lavar roupa')).toBeInTheDocument()
-    expect(within(pend).getByText('Simplificar contas')).toBeInTheDocument()
-    expect(within(pend).queryByText('Pensar na viagem')).not.toBeInTheDocument()
-    const org = screen.getByRole('heading', { name: 'Tarefas a organizar' }).closest('div')!.parentElement!
-    expect(within(org).getByText('Pensar na viagem')).toBeInTheDocument()
-    expect(within(org).getByText('Planejar mudança')).toBeInTheDocument()
-    expect(within(org).getByText('Sem compromisso')).toBeInTheDocument()
-    expect(within(org).getByText('Sem classificação')).toBeInTheDocument()
-    // Eliminar não aparece em nenhuma lista do Bora
-    expect(screen.queryByText('Cortar assinaturas')).not.toBeInTheDocument()
+    const sec = screen.getByRole('heading', { name: 'Tarefas' }).closest('div')!.parentElement!
+    const titles = () => within(sec).getAllByRole('button', { name: /^(Lavar|Pensar|Cortar)/ }).map((b) => b.textContent)
+    expect(titles()).toEqual(['Lavar roupa', 'Pensar na viagem', 'Cortar assinaturas'])
+    const grip = within(sec).getByRole('button', { name: /Mover Lavar roupa/ })
+    grip.focus()
+    await user.keyboard('{ArrowDown}')
+    expect(store.getState().tasks.map((t) => [t.id, t.order]).sort()).toEqual([['1', 2], ['2', 1], ['3', 3]])
+    expect(titles()).toEqual(['Pensar na viagem', 'Lavar roupa', 'Cortar assinaturas'])
   })
 
   it('concluir tarefa remove e o "Desfazer" traz de volta', async () => {
     const { user, store } = setup((s) => {
       s.areas.push(area('a', 'Quarto'))
-      s.tasks.push(task('1', 'Lavar roupa', 'a', { quad: 'fazer' }))
+      s.tasks.push(task('1', 'Lavar roupa', 'a'))
     })
     await user.click(screen.getByRole('button', { name: 'Concluir tarefa' }))
     expect(store.getState().tasks).toEqual([])
@@ -356,7 +351,7 @@ describe('Áreas', () => {
   it('excluir pede confirmação; as tarefas ficam sem área e o desfazer devolve tudo', async () => {
     const { user, store } = setup((s) => {
       s.areas.push(area('a', 'Quarto'))
-      s.tasks.push(task('1', 'Lavar roupa', 'a', { quad: 'fazer' }))
+      s.tasks.push(task('1', 'Lavar roupa', 'a'))
     })
     await goTo(user, 'Áreas')
     await user.click(screen.getByRole('button', { name: 'Editar' }))
@@ -414,20 +409,17 @@ describe('Áreas', () => {
 })
 
 describe('Tarefas', () => {
-  it('cria tarefa na área e classifica em Agendar abrindo a ligação com compromisso', async () => {
-    const { user, store } = setup((s) => void s.areas.push(area('a', 'Quarto')))
+  it('cria tarefa na área, no fim da ordem', async () => {
+    const { user, store } = setup((s) => {
+      s.areas.push(area('a', 'Quarto'))
+      s.tasks.push(task('0', 'Antiga', 'a', { order: 4 }))
+    })
     await goTo(user, 'Tarefas')
     await user.click(screen.getByRole('button', { name: /Nova tarefa/ }))
     const dialog = screen.getByRole('dialog')
     await user.type(within(dialog).getByLabelText('Tarefa'), 'Organizar armário')
-    await user.selectOptions(within(dialog).getByLabelText('Matriz de priorização'), 'agendar')
-    expect(within(dialog).getByText('Obrigatório em Agendar: ligue a um compromisso.')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }))
-    expect(store.getState().tasks[0]).toMatchObject({ title: 'Organizar armário', areaId: 'a', quad: 'agendar' })
-    // abre "Agendar tarefa"
-    expect(screen.getByRole('heading', { name: 'Agendar tarefa' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
-    expect(screen.getByText('Sem compromisso')).toBeInTheDocument()
+    expect(store.getState().tasks.find((t) => t.title === 'Organizar armário')).toMatchObject({ areaId: 'a', order: 5 })
   })
 
   it('"+ Criar novo compromisso" cria o evento já ligado à tarefa', async () => {
@@ -443,50 +435,6 @@ describe('Tarefas', () => {
     const s = store.getState()
     expect(s.events).toHaveLength(1)
     expect(s.tasks[0].eventId).toBe(s.events[0].id)
-  })
-
-  it('matriz: tocar na tarefa abre a edição, onde se muda o quadrante', async () => {
-    const { user, store } = setup((s) => {
-      s.areas.push(area('a', 'Quarto'))
-      s.tasks.push(task('1', 'Lavar roupa', 'a'))
-    })
-    await goTo(user, 'Tarefas')
-    await user.click(screen.getByRole('button', { name: 'Matriz de priorização' }))
-    expect(localStorage.getItem('cantinho-tview')).toBe('matriz')
-    await user.click(screen.getByRole('button', { name: 'Lavar roupa' }))
-    expect(screen.getByRole('heading', { name: 'Editar tarefa' })).toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText('Matriz de priorização'), 'fazer')
-    await user.click(screen.getByRole('button', { name: 'Salvar' }))
-    expect(store.getState().tasks[0].quad).toBe('fazer')
-    const q1 = document.querySelector('.quad.q-fazer') as HTMLElement
-    expect(within(q1).getByText('Lavar roupa')).toBeInTheDocument()
-    await user.click(within(q1).getByRole('button', { name: 'Lavar roupa' }))
-    await user.selectOptions(screen.getByLabelText('Matriz de priorização'), '')
-    await user.click(screen.getByRole('button', { name: 'Salvar' }))
-    expect(store.getState().tasks[0].quad).toBe('')
-  })
-
-  it('arrastar da bandeja para um quadrante classifica a tarefa', () => {
-    const { store } = setup((s) => {
-      s.areas.push(area('a', 'Quarto'))
-      s.tasks.push(task('1', 'Lavar roupa', 'a'))
-    })
-    localStorage.setItem('cantinho-tview', 'matriz')
-    act(() => screen.getByRole('tab', { name: 'Tarefas' }).click())
-    act(() => screen.getByRole('button', { name: 'Matriz de priorização' }).click())
-    const card = screen.getByRole('button', { name: 'Lavar roupa' }).closest('.qcard')!
-    const target = document.querySelector('.quad.q-eliminar')!
-    const dt = { effectAllowed: '', setData: vi.fn() }
-    const fire = (el: Element, type: string) => {
-      const ev = new Event(type, { bubbles: true, cancelable: true })
-      Object.assign(ev, { dataTransfer: dt })
-      act(() => void el.dispatchEvent(ev))
-    }
-    fire(card, 'dragstart')
-    fire(target, 'dragover')
-    expect(target).toHaveClass('drop')
-    fire(target, 'drop')
-    expect(store.getState().tasks[0].quad).toBe('eliminar')
   })
 
   it('sem áreas que aceitam tarefas, explica e leva para Áreas', async () => {
@@ -523,19 +471,17 @@ describe('Tarefas sem área', () => {
   const orphanSeed = (s: AppState) => {
     s.areas.push(area('a', 'Quarto'))
     s.tasks.push(
-      task('1', 'Tarefa solta', '', { quad: 'fazer' }),
+      task('1', 'Tarefa solta', ''),
       task('2', 'Outra solta', '', {}),
-      task('3', 'Com área', 'a', { quad: 'fazer' }),
+      task('3', 'Com área', 'a'),
     )
   }
 
-  it('aparecem no Bora (pendentes e a organizar)', () => {
+  it('aparecem no Bora', () => {
     setup(orphanSeed)
     expect(screen.getByText('Tarefa solta')).toBeInTheDocument()
     expect(screen.getByText('Outra solta')).toBeInTheDocument()
-    const pend = screen.getByRole('heading', { name: 'Tarefas pendentes' }).closest('div')!.parentElement!
-    expect(within(pend).getByText('Com área')).toBeInTheDocument()
-    expect(within(pend).getByText('Tarefa solta')).toBeInTheDocument()
+    expect(screen.getByText('Com área')).toBeInTheDocument()
   })
 
   it('ficam numa coluna "Sem área" e podem ser arrastadas para uma área', () => {
@@ -564,18 +510,10 @@ describe('Tarefas sem área', () => {
     expect(document.querySelector('[data-col=""]')).toBeNull()
   })
 
-  it('aparecem na matriz como "Sem área"', async () => {
-    const { user } = setup(orphanSeed)
-    await goTo(user, 'Tarefas')
-    await user.click(screen.getByRole('button', { name: 'Matriz de priorização' }))
-    const card = screen.getByRole('button', { name: 'Tarefa solta' }).closest('.qcard') as HTMLElement
-    expect(within(card).getByText('Sem área')).toBeInTheDocument()
-  })
-
   it('o diálogo permite tirar a tarefa da área e escolher outra de novo', async () => {
     const { user, store } = setup((s) => {
       s.areas.push(area('a', 'Quarto'))
-      s.tasks.push(task('3', 'Com área', 'a', { quad: 'fazer' }))
+      s.tasks.push(task('3', 'Com área', 'a'))
     })
     await goTo(user, 'Tarefas')
     await user.click(screen.getByRole('button', { name: 'Com área' }))
@@ -892,64 +830,27 @@ describe('Compras: prioridades', () => {
 describe('Bora: novas pendências', () => {
   const day = (n: number) => ymd(new Date(Date.now() + n * DAY))
 
-  it('repriorizar: aparece todo dia até marcar, e volta no dia seguinte', async () => {
-    const { user, store } = setup((s) => {
-      s.areas.push(area('a', 'Quarto'))
-      s.tasks.push(task('t', 'Algo', 'a', { quad: 'fazer' }))
-    })
-    expect(screen.getByRole('heading', { name: 'Repriorizar tarefas' })).toBeInTheDocument()
-    expect(screen.getByText('Revisar a matriz de priorização')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Checar repriorização' }))
-    expect(store.getState().reprioDate).toBe(ymd(new Date()))
-    expect(screen.getByText('Tarefas repriorizadas hoje.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Desfazer' }))
-    expect(screen.getByText('Revisar a matriz de priorização')).toBeInTheDocument()
-  })
-
-  it('repriorizar: o atalho abre a matriz', async () => {
-    const { user } = setup((s) => {
-      s.areas.push(area('a', 'Quarto'))
-      s.tasks.push(task('t', 'Algo', 'a', { quad: 'fazer' }))
-    })
-    await user.click(screen.getByRole('button', { name: 'Abrir matriz' }))
-    expect(document.querySelector('.mx')).toBeInTheDocument()
-  })
-
-  it('sem tarefas não há o que repriorizar', () => {
-    setup((s) => void s.areas.push(area('a', 'Quarto', { lastDone: null })))
-    expect(screen.getByText('Nenhuma tarefa para repriorizar.')).toBeInTheDocument()
-  })
-
-  it('tarefa com prazo próximo vai para Tarefas pendentes, mesmo em Eliminar', () => {
+  it('tarefa com prazo próximo aparece na lista junto das demais', () => {
     setup((s) => {
       s.areas.push(area('a', 'Quarto'))
-      s.tasks.push(
-        task('t1', 'Eliminar com prazo', 'a', { quad: 'eliminar', due: day(2) }),
-        task('t2', 'Eliminar sem prazo', 'a', { quad: 'eliminar' }),
-        task('t3', 'Sem classe e atrasada', 'a', { due: day(-3) }),
-      )
+      s.tasks.push(task('t1', 'Com prazo', 'a', { due: day(2) }), task('t2', 'Sem prazo', 'a'))
     })
-    expect(screen.getByText('Eliminar com prazo')).toBeInTheDocument()
-    expect(screen.getByText('Sem classe e atrasada')).toBeInTheDocument()
-    expect(screen.queryByText('Eliminar sem prazo')).not.toBeInTheDocument()
-    expect(screen.getByText('Nada para organizar.')).toBeInTheDocument()
+    expect(screen.getByText('Com prazo')).toBeInTheDocument()
+    expect(screen.getByText('Sem prazo')).toBeInTheDocument()
   })
 
   it('prazo vencido ou de hoje mostra o mesmo alerta; amanhã não', async () => {
     const { user } = setup((s) => {
       s.areas.push(area('a', 'Quarto'))
       s.tasks.push(
-        task('t1', 'Atrasada', 'a', { quad: 'fazer', due: day(-1) }),
-        task('t2', 'Hoje', 'a', { quad: 'fazer', due: day(0) }),
-        task('t3', 'Amanhã', 'a', { quad: 'fazer', due: day(1) }),
+        task('t1', 'Atrasada', 'a', { due: day(-1) }),
+        task('t2', 'Hoje', 'a', { due: day(0) }),
+        task('t3', 'Amanhã', 'a', { due: day(1) }),
       )
     })
     expect(screen.getAllByText(/Atrasada ·/)).toHaveLength(1)
     expect(screen.getAllByText('Vence hoje')).toHaveLength(1)
     await goTo(user, 'Tarefas')
-    expect(screen.getAllByText(/Atrasada ·/)).toHaveLength(1)
-    expect(screen.getAllByText('Vence hoje')).toHaveLength(1)
-    await user.click(screen.getByRole('button', { name: 'Matriz de priorização' }))
     expect(screen.getAllByText(/Atrasada ·/)).toHaveLength(1)
     expect(screen.getAllByText('Vence hoje')).toHaveLength(1)
   })
@@ -961,7 +862,7 @@ describe('Bora: novas pendências', () => {
       s.events.push({
         id: 'e1', title: 'Dentista', date: tkey, allDay: false, start: '15:00', end: '', repeat: 'none', notes: '', createdAt: 0, origin: tkey,
       })
-      s.tasks.push(task('t', 'Levar exames', 'a', { quad: 'agendar', eventId: 'e1', due: tkey }))
+      s.tasks.push(task('t', 'Levar exames', 'a', { eventId: 'e1', due: tkey }))
     })
     expect(screen.getAllByText('Levar exames').length).toBeGreaterThan(0)
     expect(document.querySelector('.linked-title')).toHaveTextContent('Levar exames')
@@ -971,7 +872,7 @@ describe('Bora: novas pendências', () => {
   it('cada card de área a checar traz o aviso para checar as tarefas', async () => {
     const { user } = setup((s) => {
       s.areas.push(area('a', 'Quarto', { lastDone: null }), area('b', 'Sem tarefas', { lastDone: null, acceptsTasks: false, order: 1 }))
-      s.tasks.push(task('t', 'Algo', 'a', { quad: 'fazer' }))
+      s.tasks.push(task('t', 'Algo', 'a'))
     })
     const links = screen.getAllByRole('button', { name: /Checar suas tarefas/ })
     expect(links).toHaveLength(1)
@@ -995,10 +896,10 @@ describe('Bora: novas pendências', () => {
     expect(store.getState().missed).toHaveLength(1)
   })
 
-  it('"Tudo certo" não aparece com pendência de repriorizar ou compromisso perdido', () => {
+  it('"Tudo certo" não aparece com tarefa em aberto', () => {
     setup((s) => {
       s.areas.push(area('a', 'Quarto'))
-      s.tasks.push(task('t', 'Algo', 'a', { quad: 'eliminar' }))
+      s.tasks.push(task('t', 'Algo', 'a'))
     })
     expect(screen.queryByText('Tudo certo por hoje')).not.toBeInTheDocument()
   })

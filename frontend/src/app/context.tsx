@@ -6,7 +6,6 @@ import type { AppState, ListId } from '../lib/types'
 export type TabId = 'inicio' | 'quadro' | 'calendario' | 'listas' | 'notas' | 'humor' | 'areas'
 
 export interface UiState {
-  tview: 'area' | 'matriz'
   calView: 'mes' | 'semana' | 'rotina'
   calSel: string
   calMonth: { y: number; m: number }
@@ -26,7 +25,6 @@ export type DialogState =
     }
   | { kind: 'listItem'; list: ListId; id: string }
   | { kind: 'schedule'; taskId: string }
-  | { kind: 'move'; taskId: string }
   | { kind: 'appearance' }
   | null
 

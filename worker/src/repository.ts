@@ -138,7 +138,7 @@ export async function replaceState(tx: Sql, userId: string, st: AppStateInput): 
     title: t.title,
     area_id: t.areaId || null,
     event_id: t.eventId && eventIds.has(t.eventId) ? t.eventId : null,
-    quad: t.quad || null,
+    sort_order: Math.trunc(t.order ?? 0),
     due: isoDate(t.due),
     notes: t.notes ?? '',
     created_at: ts(t.createdAt) ?? new Date(),
@@ -146,7 +146,7 @@ export async function replaceState(tx: Sql, userId: string, st: AppStateInput): 
   if (taskRows.length)
     await tx`insert into tasks ${tx(taskRows)}
       on conflict (user_id, id) do update set title = excluded.title, area_id = excluded.area_id,
-        event_id = excluded.event_id, quad = excluded.quad, due = excluded.due,
+        event_id = excluded.event_id, sort_order = excluded.sort_order, due = excluded.due,
         notes = excluded.notes, created_at = excluded.created_at`
 
   // listas
@@ -225,9 +225,8 @@ export async function replaceState(tx: Sql, userId: string, st: AppStateInput): 
     if (moodRows.length) await tx`insert into mood_days ${tx(moodRows)}`
   }
 
-  // dia da última repriorização das tarefas
-  await tx`insert into user_state (user_id, reprio_day) values (${userId}, ${isoDate(st.reprioDate)})
-    on conflict (user_id) do update set reprio_day = excluded.reprio_day`
+  // a linha do usuário é o que marca "há estado salvo" (ver loadState)
+  await tx`insert into user_state (user_id) values (${userId}) on conflict (user_id) do nothing`
 
 }
 
@@ -271,7 +270,7 @@ export async function loadState(tx: Sql, userId: string) {
       from routines where user_id = ${userId} order by sort_order, created_at`,
     tx<{ routine_id: string; at: number }[]>`select routine_id, ${tx.unsafe(ms('checked_at'))} as at
       from area_checks where user_id = ${userId} order by checked_at desc`,
-    tx<Record<string, any>[]>`select id, title, area_id, event_id, quad, ${tx.unsafe(iso('due'))} as due,
+    tx<Record<string, any>[]>`select id, title, area_id, event_id, sort_order, ${tx.unsafe(iso('due'))} as due,
         notes, ${tx.unsafe(ms('created_at'))} as created_at
       from tasks where user_id = ${userId} order by created_at, id`,
     tx<Record<string, any>[]>`select id, title, ${tx.unsafe(iso('date'))} as date,
@@ -292,8 +291,7 @@ export async function loadState(tx: Sql, userId: string) {
       from missed_events where user_id = ${userId} order by date, id`,
     tx<{ date: string; mood: string }[]>`select ${tx.unsafe(iso('day'))} as date, mood
       from mood_days where user_id = ${userId} order by day`,
-    tx<{ reprio_day: string | null }[]>`select ${tx.unsafe(iso('reprio_day'))} as reprio_day
-      from user_state where user_id = ${userId}`,
+    tx<{ user_id: string }[]>`select user_id from user_state where user_id = ${userId}`,
   ])
   if (!userState) return null
 
@@ -346,7 +344,7 @@ export async function loadState(tx: Sql, userId: string) {
       id: t.id,
       title: t.title,
       areaId: t.area_id ?? '',
-      quad: t.quad ?? '',
+      order: t.sort_order,
       notes: t.notes,
       due: t.due ?? '',
       createdAt: round(t.created_at),
@@ -386,6 +384,5 @@ export async function loadState(tx: Sql, userId: string) {
       taskIds: m.task_ids ?? [],
     })),
     moods: moods.map((m) => ({ date: m.date, mood: m.mood })),
-    reprioDate: userState?.reprio_day ?? '',
   }
 }

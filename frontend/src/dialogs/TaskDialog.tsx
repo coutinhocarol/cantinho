@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../app/context'
-import { QUADS, acceptsTasks, areaById, sortedAreas, taskAreas } from '../lib/areas'
-import { eventById, fmtEv, isLinked } from '../lib/events'
-import type { QuadId, Task } from '../lib/types'
+import { acceptsTasks, areaById, sortedAreas, taskAreas } from '../lib/areas'
+import { eventById, fmtEv } from '../lib/events'
+import { nextTaskOrder } from '../lib/tasks'
+import type { Task } from '../lib/types'
 import { uid, ymd } from '../lib/time'
 
 export function TaskDialog({ id, areaId }: { id: string | null; areaId?: string }) {
@@ -18,7 +19,6 @@ export function TaskDialog({ id, areaId }: { id: string | null; areaId?: string 
   const [title, setTitle] = useState(src?.title ?? '')
   const [area, setArea] = useState(src ? src.areaId : (defaultArea ?? ''))
   const [due, setDue] = useState(src?.due ?? '')
-  const [quad, setQuad] = useState<QuadId | ''>(src?.quad ?? '')
   const [ev, setEv] = useState(src && src.eventId && eventById(state, src.eventId) ? src.eventId : '')
   const [notes, setNotes] = useState(src?.notes ?? '')
   const [delArm, setDelArm] = useState(false)
@@ -41,8 +41,7 @@ export function TaskDialog({ id, areaId }: { id: string | null; areaId?: string 
       setTitleBad(true)
       return
     }
-    const vals = { title: ttl, areaId: area, due: due || '', notes: notes.trim(), quad }
-    const wasAg = !!src && src.quad === 'agendar'
+    const vals = { title: ttl, areaId: area, due: due || '', notes: notes.trim() }
     const taskId = src ? src.id : uid()
     commit((d) => {
       let t: Task
@@ -50,7 +49,7 @@ export function TaskDialog({ id, areaId }: { id: string | null; areaId?: string 
         t = d.tasks.find((x) => x.id === src.id)!
         Object.assign(t, vals)
       } else {
-        t = { id: taskId, ...vals, createdAt: Date.now() }
+        t = { id: taskId, ...vals, order: nextTaskOrder(d), createdAt: Date.now() }
         d.tasks.push(t)
       }
       if (ev !== '__new') {
@@ -63,8 +62,6 @@ export function TaskDialog({ id, areaId }: { id: string | null; areaId?: string 
     const t = now.tasks.find((x) => x.id === taskId)!
     if (ev === '__new') {
       openDialog({ kind: 'event', id: null, dateKey: ymd(new Date()), opts: { title: t.title, linkTaskId: t.id } })
-    } else if (t.quad === 'agendar' && !isLinked(now, t) && !wasAg) {
-      openDialog({ kind: 'schedule', taskId: t.id })
     } else {
       closeDialog()
     }
@@ -130,24 +127,6 @@ export function TaskDialog({ id, areaId }: { id: string | null; areaId?: string 
         </div>
       </div>
       <div>
-        <label className="lbl" htmlFor="t-quad">
-          Matriz de priorização
-        </label>
-        <select
-          className="field"
-          id="t-quad"
-          value={quad}
-          onChange={(e) => setQuad(e.target.value as QuadId | '')}
-        >
-          <option value="">Sem classificação</option>
-          {QUADS.map((q) => (
-            <option key={q.id} value={q.id}>
-              {`${q.title} (${q.sub.toLowerCase()})`}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div>
         <label className="lbl" htmlFor="t-ev">
           Compromisso no calendário
         </label>
@@ -161,7 +140,7 @@ export function TaskDialog({ id, areaId }: { id: string | null; areaId?: string 
           <option value="__new">+ Criar novo compromisso</option>
         </select>
         <p className="sub tw:mt-[6px] tw:mb-0 tw:text-[13px]" id="t-evhint">
-          {quad === 'agendar' ? 'Obrigatório em Agendar: ligue a um compromisso.' : 'Opcional.'}
+          Opcional.
         </p>
       </div>
       <div>

@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react'
 import { useApp } from '../app/context'
 import { IconPlus } from '../components/icons'
-import { QUADS } from '../lib/areas'
-import { eventById, isLinked } from '../lib/events'
+import { eventById } from '../lib/events'
 import { KINDS, LISTS } from '../lib/lists'
-import type { KindId, ListId, QuadId } from '../lib/types'
+import type { KindId, ListId } from '../lib/types'
 import { fmtDayMonth, parseYmd, ymd } from '../lib/time'
 
 /* ---------------- editar item de lista ---------------- */
@@ -139,12 +138,8 @@ export function ScheduleDialog({ taskId }: { taskId: string }) {
   return (
     <div className="dlg">
       <div>
-        <h2>{t.quad === 'agendar' ? 'Agendar tarefa' : 'Ligar a um compromisso'}</h2>
-        <p className="sub tw:mt-[4px]">
-          {t.quad === 'agendar'
-            ? `“${t.title}” está em Agendar, então precisa estar ligada a um compromisso do calendário.`
-            : `“${t.title}” pode ficar ligada a um compromisso do calendário. É opcional.`}
-        </p>
+        <h2>Ligar a um compromisso</h2>
+        <p className="sub tw:mt-[4px]">{`“${t.title}” pode ficar ligada a um compromisso do calendário. É opcional.`}</p>
       </div>
       {cur ? (
         <p className="sub tw:m-0 tw:text-[14px]">
@@ -220,66 +215,6 @@ export function ScheduleDialog({ taskId }: { taskId: string }) {
           </button>
         ) : null}
         <span className="spacer"></span>
-        <button type="button" className="btn ghost" data-dact="cancel" onClick={closeDialog}>
-          Cancelar
-        </button>
-      </div>
-    </div>
-  )
-}
-
-/* ---------------- mover entre quadrantes ---------------- */
-export function MoveDialog({ taskId }: { taskId: string }) {
-  const { state, store, commit, closeDialog, openDialog } = useApp()
-  const t = state.tasks.find((x) => x.id === taskId)
-  if (!t) return null
-  const choose = (q: QuadId | '') => {
-    commit((d) => {
-      d.tasks.find((x) => x.id === taskId)!.quad = q
-    })
-    const now = store.getState().tasks.find((x) => x.id === taskId)!
-    if (now.quad === 'agendar' && !isLinked(store.getState(), now)) openDialog({ kind: 'schedule', taskId })
-    else closeDialog()
-  }
-  return (
-    <div className="dlg">
-      <div>
-        <h2>{t.title}</h2>
-        <p className="sub tw:mt-[4px]">Em qual quadrante essa tarefa fica?</p>
-      </div>
-      <div className="mv">
-        {QUADS.map((q) => (
-          <button
-            type="button"
-            key={q.id}
-            className={`mv-btn q-${q.id}`}
-            aria-pressed={t.quad === q.id}
-            onClick={() => choose(q.id)}
-          >
-            <b>{q.title}</b>
-            <span>{q.sub}</span>
-          </button>
-        ))}
-        <button
-          type="button"
-          className="mv-btn mv-none"
-          aria-pressed={!t.quad}
-          onClick={() => choose('')}
-        >
-          <b>Sem classificação</b>
-          <span>Tirar da matriz de priorização</span>
-        </button>
-      </div>
-      <div className="dlg-foot">
-        <span className="spacer"></span>
-        <button
-          type="button"
-          className="btn ghost"
-          data-dact="edit"
-          onClick={() => openDialog({ kind: 'task', id: taskId })}
-        >
-          Editar tarefa
-        </button>
         <button type="button" className="btn ghost" data-dact="cancel" onClick={closeDialog}>
           Cancelar
         </button>

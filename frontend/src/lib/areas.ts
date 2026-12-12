@@ -1,13 +1,5 @@
-import type { Area, AppState, AreaStatus, Period, Quad, QuadId, Routine } from './types'
+import type { Area, AppState, AreaStatus, Period, Routine } from './types'
 import { DAY, WD, WD_FULL, atTime, clamp } from './time'
-
-export const QUADS: Quad[] = [
-  { id: 'fazer', n: 1, title: 'Fazer', sub: 'Executar o quanto antes' },
-  { id: 'agendar', n: 2, title: 'Agendar', sub: 'Definir dia e horário' },
-  { id: 'delegar', n: 3, title: 'Simplificar', sub: 'Fazer com menos esforço' },
-  { id: 'eliminar', n: 4, title: 'Eliminar', sub: 'Remover ou limitar' },
-]
-export const quadById = (id: QuadId | '' | undefined) => QUADS.find((q) => q.id === id)
 
 export function periodText(p: Period | null | undefined): string {
   if (!p) return ''

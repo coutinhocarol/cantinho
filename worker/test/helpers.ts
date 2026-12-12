@@ -159,10 +159,10 @@ export const sampleState = () => ({
   ],
   tasks: [
     {
-      id: 't1', title: 'Trocar a roupa de cama', quad: 'agendar', areaId: 'a1', notes: 'lençol azul',
+      id: 't1', title: 'Trocar a roupa de cama', order: 2, areaId: 'a1', notes: 'lençol azul',
       due: '2026-10-25', createdAt: 1729300000000, eventId: 'e1',
     },
-    { id: 't2', title: 'Sem classificação', quad: '', areaId: 'a1', notes: '', due: '', createdAt: 1729300000001 },
+    { id: 't2', title: 'Sem ordem definida', areaId: 'a1', notes: '', due: '', createdAt: 1729300000001 },
   ],
   events: [
     {
@@ -193,5 +193,4 @@ export const sampleState = () => ({
     { date: '2026-10-18', mood: 'bom' },
     { date: '2026-10-19', mood: 'ruim' },
   ],
-  reprioDate: '2026-10-19',
 })

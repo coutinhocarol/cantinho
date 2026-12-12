@@ -1,5 +1,4 @@
 import type { AppState, Task } from './types'
-import { isLinked } from './events'
 import { parseYmd, ymd } from './time'
 
 export type DueStatus = 'late' | 'today' | 'soon' | null
@@ -21,17 +20,10 @@ export const isDueAlert = (t: Pick<Task, 'due'>, now = new Date()) => {
   return d === 'late' || d === 'today'
 }
 
-/** Tarefas em aberto que entram em "Tarefas pendentes" na Bora. */
-export function pendingTasks(s: AppState, now = new Date()): Task[] {
-  return s.tasks.filter(
-    (t) => (t.quad === 'fazer' || t.quad === 'delegar' || dueStatus(t, now) !== null),
-  )
-}
+/** Todas as tarefas na ordem escolhida (arrastando); com a mesma posição, pela criação. */
+export const sortedTasks = (s: AppState): Task[] =>
+  [...s.tasks].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.createdAt || 0) - (b.createdAt || 0))
 
-/** Tarefas em aberto que entram em "Tarefas a organizar" (as que já são pendentes ficam de fora). */
-export function organizeTasks(s: AppState, now = new Date()): Task[] {
-  const pend = new Set(pendingTasks(s, now).map((t) => t.id))
-  return s.tasks.filter(
-    (t) => !pend.has(t.id) && (!t.quad || (t.quad === 'agendar' && !isLinked(s, t))),
-  )
-}
+/** Posição de uma tarefa nova: no fim da lista. */
+export const nextTaskOrder = (s: Pick<AppState, 'tasks'>): number =>
+  s.tasks.reduce((max, t) => Math.max(max, t.order ?? 0), 0) + 1

@@ -12,7 +12,6 @@ export const emptyState = (): AppState => ({
   notes: [],
   missed: [],
   moods: [],
-  reprioDate: '',
 })
 
 /**
@@ -29,7 +28,11 @@ export function normalize(s: AppState, now = new Date()): boolean {
   if (!Array.isArray(s.notes)) s.notes = []
   if (!Array.isArray(s.missed)) s.missed = []
   if (!Array.isArray(s.moods)) s.moods = []
-  if (typeof s.reprioDate !== 'string') s.reprioDate = ''
+  // a matriz de priorização saiu do app: descarta o que sobrou dela em dados antigos
+  if ('reprioDate' in s) {
+    delete (s as unknown as Record<string, unknown>).reprioDate
+    ch = true
+  }
   const before = s.events.length
   s.events = s.events.filter(
     (e) => !((!e.repeat || e.repeat === 'none') && (e.doneDates || []).includes(e.date)),
@@ -37,6 +40,10 @@ export function normalize(s: AppState, now = new Date()): boolean {
   if (s.events.length !== before) ch = true
   if (pruneEvents(s, now)) ch = true
   ;(s.tasks || []).forEach((t) => {
+    if ('quad' in t) {
+      delete (t as unknown as Record<string, unknown>).quad
+      ch = true
+    }
     if (t.eventId && !eventById(s, t.eventId)) {
       delete t.eventId
       ch = true
@@ -115,7 +122,6 @@ export function mergeLocalInto(remote: AppState, local: AppState): AppState {
   ;(local.moods || []).forEach((x) => {
     if (!haveDays.has(x.date)) out.moods.push(x)
   })
-  out.reprioDate = (local.reprioDate || '') > (out.reprioDate || '') ? local.reprioDate : out.reprioDate || ''
   out.lists = out.lists || ({} as AppState['lists'])
   LIST_IDS.forEach((k) => {
     out.lists[k] = out.lists[k] || []

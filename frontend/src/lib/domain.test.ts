@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { areaDue, periodText, routineLabel, routineStatus } from './areas'
 import { eventsOn, occursOn, pruneEvents } from './events'
-import { dueStatus, organizeTasks, pendingTasks } from './tasks'
+import { dueStatus, nextTaskOrder, sortedTasks } from './tasks'
 import { emptyState, hasData, mergeLocalInto, normalize } from './state'
 import type { Area, AppState, CalEvent, Routine, Task } from './types'
 import { DAY, firstChar, rel } from './time'
@@ -373,18 +373,11 @@ describe('prazo das tarefas', () => {
     expect(dueStatus({ due: '2026-10-23' }, NOW)).toBe('soon')
     expect(dueStatus({ due: '2026-10-24' }, NOW)).toBeNull()
   })
-  it('prazo próximo leva a tarefa para pendentes em qualquer quadrante', () => {
+  it('sortedTasks segue a ordem escolhida e desempata pela criação', () => {
     const s = emptyState()
-    s.tasks = [
-      tk({ id: 'elim', quad: 'eliminar', due: '2026-10-23' }),
-      tk({ id: 'atrasada', quad: 'agendar', eventId: 'e', due: '2026-10-01' }),
-      tk({ id: 'livre', quad: '', due: '2026-10-21' }),
-      tk({ id: 'longe', quad: 'eliminar', due: '2026-12-01' }),
-      tk({ id: 'fazer', quad: 'fazer' }),
-      tk({ id: 'sem', quad: '' }),
-    ]
-    s.events = [ev({ id: 'e', date: '2026-10-30' })]
-    expect(pendingTasks(s, NOW).map((t) => t.id)).toEqual(['elim', 'atrasada', 'livre', 'fazer'])
-    expect(organizeTasks(s, NOW).map((t) => t.id)).toEqual(['sem'])
+    s.tasks = [tk({ id: 'c', order: 2, createdAt: 1 }), tk({ id: 'b', createdAt: 5 }), tk({ id: 'a', createdAt: 3 }), tk({ id: 'd', order: 1, createdAt: 9 })]
+    expect(sortedTasks(s).map((t) => t.id)).toEqual(['a', 'b', 'd', 'c'])
+    expect(nextTaskOrder(s)).toBe(3)
+    expect(nextTaskOrder(emptyState())).toBe(1)
   })
 })

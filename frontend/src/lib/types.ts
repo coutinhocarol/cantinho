@@ -1,4 +1,3 @@
-export type QuadId = 'fazer' | 'agendar' | 'delegar' | 'eliminar'
 export type Repeat = 'none' | 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'yearly'
 export type ListId = 'indicacoes' | 'hobbies' | 'compras'
 export type KindId = 'filme' | 'serie' | 'livro' | 'outro'
@@ -44,7 +43,8 @@ export interface Task {
   areaId: string
   notes: string
   due: string
-  quad?: QuadId | ''
+  /** Posição na lista de tarefas (menor primeiro); iguais ficam pelo momento de criação. */
+  order?: number
   createdAt: number
   eventId?: string
 }
@@ -114,15 +114,6 @@ export interface AppState {
   notes: Note[]
   missed: MissedEvent[]
   moods: MoodEntry[]
-  /** Último dia (aaaa-mm-dd) em que as tarefas foram repriorizadas na matriz. */
-  reprioDate: string
-}
-
-export interface Quad {
-  id: QuadId
-  n: number
-  title: string
-  sub: string
 }
 
 export interface AreaStatus {

@@ -107,7 +107,7 @@ Tabelas relacionais no PostgreSQL:
 | `areas`            | nome, emoji, ordem, se aceita tarefas                                                                                                                |
 | `routines`         | rotinas de uma área: nome, periodicidade (`interval_days` ou `weekly_days` + `weekly_time`), última checagem (FK → `areas`, cascade)                |
 | `area_checks`      | histórico de checagens de cada rotina (FK → `routines`, cascade)                                                                                     |
-| `tasks`            | título, quadrante, prazo, notas. FK → `areas` e → `events` com `ON DELETE SET NULL`: **apagar uma área não apaga as tarefas, elas ficam "sem área"** |
+| `tasks`            | título, ordem (`sort_order`), prazo, notas. FK → `areas` e → `events` com `ON DELETE SET NULL`: **apagar uma área não apaga as tarefas, elas ficam "sem área"** |
 | `events`           | compromissos (data, horário, dia inteiro, repetição)                                                                                                 |
 | `event_done_dates` | dias concluídos de compromissos que se repetem (FK → `events`)                                                                                       |
 | `list_items`       | Indicações, Hobbies e Compras (com a prioridade)                                                                                                                                 |
@@ -115,7 +115,7 @@ Tabelas relacionais no PostgreSQL:
 | `note_images`      | fotos coladas nas notas (reduzidas no navegador, até 3 MB cada, 500 por usuário). Ficam sem nota a que apontar? Apagadas ao salvar, depois de 1 dia  |
 | `missed_events`    | compromissos (ou dias de um que se repete) que passaram sem ser marcados como feitos; ficam na Bora até a exclusão ser confirmada                   |
 | `mood_days`        | como a pessoa se sentiu em cada dia (`bom`, `medio` ou `ruim`; um registro por dia)                                                                 |
-| `user_state`       | dia da última repriorização das tarefas (uma linha por usuário)                                                                                      |
+| `user_state`       | uma linha por usuário (marca que há estado salvo)                                                                                                 |
 
 Toda linha pertence a um usuário (`user_id`, chave primária composta `user_id + id`): cada conta só
 vê os próprios dados. Há `CHECK`s e chaves estrangeiras para os valores válidos, e **Row Level

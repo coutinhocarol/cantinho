@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { AppCtx } from '../app/context'
-import { quadById } from '../lib/areas'
+import { areaById } from '../lib/areas'
 import { eventById } from '../lib/events'
 import { dueStatus } from '../lib/tasks'
 import type { Task } from '../lib/types'
@@ -9,24 +9,7 @@ import { IconAlert, IconHourglass, IconLink, IconNote } from './icons'
 
 type Ctx = Pick<AppCtx, 'state' | 'openDialog'>
 
-/** Etiqueta do quadrante, ou o botão "Sem classificação". */
-function quadTag(c: Ctx, t: Task): ReactNode {
-  const q = quadById(t.quad)
-  return q ? (
-    <span className={`chip qtag q-${q.id}`}>{q.title}</span>
-  ) : (
-    <button
-      type="button"
-      className="chip chip-btn warn"
-      title="Escolher o quadrante"
-      onClick={() => c.openDialog({ kind: 'move', taskId: t.id })}
-    >
-      Sem classificação
-    </button>
-  )
-}
-
-/** Compromisso ligado à tarefa (ou aviso se está em Agendar sem compromisso). */
+/** Compromisso ligado à tarefa, se houver. */
 export function linkChip(c: Ctx, t: Task): ReactNode | null {
   const e = t.eventId ? eventById(c.state, t.eventId) : null
   if (e) {
@@ -42,17 +25,7 @@ export function linkChip(c: Ctx, t: Task): ReactNode | null {
       </button>
     )
   }
-  if (t.quad !== 'agendar') return null
-  return (
-    <button
-      type="button"
-      className="chip chip-btn warn"
-      title="Ligar a um compromisso do calendário"
-      onClick={() => c.openDialog({ kind: 'schedule', taskId: t.id })}
-    >
-      Sem compromisso
-    </button>
-  )
+  return null
 }
 
 /** Texto do alerta de prazo: só para prazo vencido ou de hoje. */
@@ -104,10 +77,11 @@ export const notesTag = (t: Task): ReactNode | null =>
     </span>
   ) : null
 
-export function TaskTags({ c, t, noQuad }: { c: Ctx; t: Task; noQuad?: boolean }) {
+export function TaskTags({ c, t, showArea }: { c: Ctx; t: Task; showArea?: boolean }) {
+  const a = showArea ? areaById(c.state, t.areaId) : undefined
   return (
     <span className="task-tags">
-      {noQuad ? null : quadTag(c, t)}
+      {a ? <span className="chip">{`${a.emoji || ''} ${a.name}`.trim()}</span> : null}
       {linkChip(c, t)}
       {dueTag(t)}
       {notesTag(t)}
