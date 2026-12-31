@@ -129,6 +129,37 @@ describe('/api/state', () => {
     expect(await count('event_done_dates')).toBe(0)
   })
 
+  it('cada gravação soma 1 na versão; GET devolve a versão e proíbe cache', async () => {
+    const first = await client.get('/api/state')
+    expect([first.status, first.headers.get('X-State-Rev')]).toEqual([204, '0'])
+    expect((await client.put('/api/state', sampleState())).body.rev).toBe(1)
+    expect((await client.put('/api/state', sampleState())).body.rev).toBe(2)
+    const res = await client.get('/api/state')
+    expect([res.headers.get('X-State-Rev'), res.headers.get('Cache-Control')]).toEqual(['2', 'no-store'])
+  })
+
+  it('gravar a partir de uma versão antiga é recusado e não apaga nada', async () => {
+    await client.put('/api/state', sampleState())
+    const stale = client.rev
+    const s = sampleState()
+    s.tasks = []
+    expect((await client.put('/api/state', s)).status).toBe(200) // outro aparelho salvou
+    client.rev = stale // este aparelho ainda está na versão antiga
+    const later = sampleState()
+    later.tasks = []
+    later.notes = []
+    const res = await client.put('/api/state', later)
+    expect([res.status, res.body.code]).toEqual([409, 'conflict'])
+    expect(res.headers.get('X-State-Rev')).toBe(String(stale + 1))
+    expect((await client.get('/api/state')).body.notes).toEqual(sampleState().notes)
+  })
+
+  it('sem a versão (app antigo aberto) não grava', async () => {
+    await client.put('/api/state', sampleState())
+    const res = await client.request('PUT', '/api/state', sampleState(), { 'If-Match': '' })
+    expect([res.status, res.body.code]).toEqual([409, 'stale'])
+  })
+
   it('apagar a área mantém as tarefas, sem área', async () => {
     await client.put('/api/state', sampleState())
     const s = sampleState()

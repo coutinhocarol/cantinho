@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { StateApi } from './api'
+import { ConflictError, type StateApi } from './api'
 import { emptyState } from './state'
 import { LS_KEY, Store, stable } from './store'
 import type { AppState, Area } from './types'
@@ -215,5 +215,93 @@ describe('stable', () => {
   })
   it('respeita a ordem dos arrays', () => {
     expect(stable([1, 2])).not.toBe(stable([2, 1]))
+  })
+})
+
+/** Servidor de mentira com versão: recusa gravar a partir de uma versão que não é a atual. */
+function revApi(remote: AppState | null) {
+  const api = {
+    remote,
+    rev: remote ? 1 : 0,
+    mine: 0,
+    load: vi.fn(async () => {
+      api.mine = api.rev
+      return api.remote ? structuredClone(api.remote) : null
+    }),
+    save: vi.fn(async (s: AppState) => {
+      if (api.mine !== api.rev) throw new ConflictError()
+      api.remote = structuredClone(s)
+      api.mine = ++api.rev
+    }),
+    /** Outro aparelho salva. */
+    other(mutate: (d: AppState) => void) {
+      const d = structuredClone(api.remote ?? emptyState())
+      mutate(d)
+      api.remote = d
+      api.rev++
+    },
+  }
+  return api
+}
+
+describe('Store: aparelho desatualizado', () => {
+  const seeded = () => {
+    const s = emptyState()
+    s.areas = [area('a'), area('b')]
+    return s
+  }
+  const titles = (s: AppState) => s.areas.map((a) => a.id).sort()
+
+  it('uma mudança feita aqui não apaga o que outro aparelho salvou', async () => {
+    const api = revApi(seeded())
+    const store = new Store({ api, debounceMs: 100 })
+    await store.connect()
+    api.other((d) => void d.areas.push(area('c'))) // outro aparelho cria a área c
+    store.commit((d) => void d.areas.push(area('d'))) // este (desatualizado) cria a d
+    await vi.advanceTimersByTimeAsync(400)
+    expect(titles(api.remote!)).toEqual(['a', 'b', 'c', 'd'])
+    expect(titles(store.getState())).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('o que foi apagado em outro aparelho não volta', async () => {
+    const api = revApi(seeded())
+    const store = new Store({ api, debounceMs: 100 })
+    await store.connect()
+    api.other((d) => void (d.areas = d.areas.filter((a) => a.id !== 'b'))) // apagou a b lá
+    store.commit((d) => void d.areas.push(area('d')))
+    await vi.advanceTimersByTimeAsync(400)
+    expect(titles(api.remote!)).toEqual(['a', 'd'])
+  })
+
+  it('o que foi apagado aqui continua apagado, mesmo que outro aparelho tenha salvo', async () => {
+    const api = revApi(seeded())
+    const store = new Store({ api, debounceMs: 100 })
+    await store.connect()
+    api.other((d) => void d.areas.push(area('c')))
+    store.commit((d) => void (d.areas = d.areas.filter((a) => a.id !== 'a')))
+    await vi.advanceTimersByTimeAsync(400)
+    expect(titles(api.remote!)).toEqual(['b', 'c'])
+  })
+
+  it('ao abrir, com mudanças só deste aparelho guardadas, junta em vez de sobrescrever', async () => {
+    const api = revApi(seeded())
+    const first = new Store({ api, debounceMs: 100 })
+    await first.connect() // deixa a cópia-base guardada no aparelho
+    first.commit((d) => void d.areas.push(area('d'))) // mudança feita sem rede: fica só aqui
+    api.other((d) => void d.areas.push(area('c')))
+    const reopened = new Store({ api, debounceMs: 100 }) // abre o app de novo
+    await reopened.connect()
+    await vi.advanceTimersByTimeAsync(400)
+    expect(titles(api.remote!)).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('sem mudanças aqui, adota o que a conta tem', async () => {
+    const api = revApi(seeded())
+    const store = new Store({ api })
+    await store.connect()
+    api.other((d) => void d.areas.push(area('c')))
+    await store.pull()
+    expect(titles(store.getState())).toEqual(['a', 'b', 'c'])
+    expect(api.save).not.toHaveBeenCalled()
   })
 })

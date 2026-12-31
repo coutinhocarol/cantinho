@@ -16,12 +16,22 @@ export class HttpError extends Error {
   }
 }
 
+/** A conta já tem dados mais novos que os lidos por este aparelho (outro aparelho salvou antes). */
+export class ConflictError extends Error {
+  constructor() {
+    super('Os dados mudaram em outro aparelho')
+  }
+}
+
 export function createHttpApi(base = '/api', onUnauthorized?: () => void): StateApi {
+  /** Versão dos dados lida por último: vai em If-Match na gravação, e o servidor recusa se já mudou. */
+  let rev = 0
   /** Faz a requisição e transforma falhas em erros com mensagem clara (limite, banco fora, rede). */
   async function call(path: string, init?: RequestInit): Promise<Response> {
     let res: Response
     try {
-      res = await fetch(`${base}${path}`, init)
+      // cache: 'no-store' — nunca mostrar dados de uma resposta guardada pelo navegador
+      res = await fetch(`${base}${path}`, { ...init, cache: 'no-store' })
     } catch {
       throw networkFailure()
     }
@@ -35,6 +45,7 @@ export function createHttpApi(base = '/api', onUnauthorized?: () => void): State
   return {
     async load() {
       const res = await call('/state', { headers: { Accept: 'application/json' } })
+      if (res.ok) rev = Number(res.headers.get('X-State-Rev')) || 0
       if (res.status === 204 || res.status === 404) return null
       if (!res.ok) throw new HttpError(res.status, `GET /state falhou (${res.status})`)
       return (await res.json()) as AppState
@@ -42,9 +53,11 @@ export function createHttpApi(base = '/api', onUnauthorized?: () => void): State
     async save(state) {
       const res = await call('/state', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'If-Match': String(rev) },
         body: JSON.stringify(state),
       })
+      if (res.status === 409) throw new ConflictError()
+      if (res.ok) rev = Number(res.headers.get('X-State-Rev')) || rev
       if (!res.ok) throw new HttpError(res.status, `PUT /state falhou (${res.status})`)
     },
   }

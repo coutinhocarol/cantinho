@@ -9,6 +9,13 @@ import type { AppStateInput, EventInput, RoutineInput } from './schemas'
 
 export class StateError extends Error {}
 
+/** A gravação partiu de uma versão que não é mais a atual da conta (outro aparelho salvou antes). */
+export class RevisionError extends Error {
+  constructor(public current: number) {
+    super('Os dados mudaram em outro aparelho')
+  }
+}
+
 /** Referência a uma foto dentro do texto da nota. */
 export const IMG_REF = /\[\[img:([A-Za-z0-9-]{1,64})\]\]/g
 
@@ -45,7 +52,15 @@ const pgIntArray = (xs: number[]) => `{${xs.map((x) => Math.trunc(x)).join(',')}
 const ms = (col: string) => `(extract(epoch from ${col}) * 1000)::float8`
 
 // ---------- gravação ----------
-export async function replaceState(tx: Sql, userId: string, st: AppStateInput): Promise<void> {
+/**
+ * Grava o estado inteiro. `expectedRev` é a versão que o aparelho tinha lido: se a conta já avançou
+ * (outro aparelho salvou), nada é gravado e o aparelho precisa juntar as mudanças antes. Devolve a nova versão.
+ */
+export async function replaceState(tx: Sql, userId: string, st: AppStateInput, expectedRev: number): Promise<number> {
+  // trava a linha do usuário: duas gravações ao mesmo tempo se enfileiram em vez de se atropelar
+  const [cur] = await tx<{ rev: number }[]>`select rev from user_state where user_id = ${userId} for update`
+  const current = cur?.rev ?? 0
+  if (current !== expectedRev) throw new RevisionError(current)
   const areaIds = new Set(st.areas.map((a) => a.id))
   const eventIds = new Set(st.events.map((e) => e.id))
   for (const t of st.tasks) {
@@ -213,8 +228,10 @@ export async function replaceState(tx: Sql, userId: string, st: AppStateInput): 
   if (missedRows.length) await tx`insert into missed_events ${tx(missedRows)} on conflict (user_id, id) do nothing`
 
   // a linha do usuário é o que marca "há estado salvo" (ver loadState)
-  await tx`insert into user_state (user_id) values (${userId}) on conflict (user_id) do nothing`
-
+  const rev = current + 1
+  await tx`insert into user_state (user_id, rev) values (${userId}, ${rev})
+    on conflict (user_id) do update set rev = excluded.rev`
+  return rev
 }
 
 function eventRow(userId: string, e: EventInput) {
@@ -246,7 +263,11 @@ const round = (v: number | null) => (v == null ? null : Math.round(v))
 
 /** Estado completo no formato do app, ou `null` se nada foi salvo ainda. */
 export async function loadState(tx: Sql, userId: string) {
-  const [areas, routines, checks, tasks, events, doneDates, items, notes, missed, [userState]] = await Promise.all([
+  // a versão é lida ANTES dos dados: se alguém salvar no meio, os dados vêm mais novos que a versão
+  // (a próxima gravação será recusada e juntada), nunca o contrário
+  const [userState] = await tx<{ rev: number }[]>`select rev from user_state where user_id = ${userId}`
+  if (!userState) return null
+  const [areas, routines, checks, tasks, events, doneDates, items, notes, missed] = await Promise.all([
     tx<Record<string, any>[]>`select id, name, emoji, accepts_tasks, sort_order,
         ${tx.unsafe(ms('created_at'))} as created_at
       from areas where user_id = ${userId} order by sort_order, created_at`,
@@ -276,9 +297,7 @@ export async function loadState(tx: Sql, userId: string) {
         ${tx.unsafe(hhmm('start_time'))} as start_time, ${tx.unsafe(hhmm('end_time'))} as end_time,
         repeat, notes, task_ids
       from missed_events where user_id = ${userId} order by date, id`,
-    tx<{ user_id: string }[]>`select user_id from user_state where user_id = ${userId}`,
   ])
-  if (!userState) return null
 
   const history = new Map<string, number[]>()
   for (const c of checks) history.set(c.routine_id, [...(history.get(c.routine_id) ?? []), Math.round(c.at)])
@@ -303,7 +322,7 @@ export async function loadState(tx: Sql, userId: string) {
     })
   }
 
-  return {
+  const state = {
     v: 1,
     areas: areas.map((a) => ({
       id: a.id,
@@ -369,4 +388,5 @@ export async function loadState(tx: Sql, userId: string) {
       taskIds: m.task_ids ?? [],
     })),
   }
+  return { state, rev: userState.rev }
 }

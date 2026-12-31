@@ -57,11 +57,13 @@ export async function createTestDb(extra: Partial<Env> = {}): Promise<TestDb> {
 }
 
 export interface Client {
-  request(method: string, path: string, body?: unknown): Promise<{ status: number; body: any; headers: Headers }>
+  request(method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<{ status: number; body: any; headers: Headers }>
   get(path: string): ReturnType<Client['request']>
   put(path: string, body?: unknown): ReturnType<Client['request']>
   post(path: string, body?: unknown): ReturnType<Client['request']>
   cookies: Map<string, string>
+  /** Versão dos dados que este cliente leu por último (vai em If-Match nos PUT /api/state). */
+  rev: number
   /** Envia/lê bytes (fotos), com o mesmo jar de cookies. */
   raw(method: string, path: string, body?: Uint8Array, contentType?: string): Promise<{ status: number; bytes: Uint8Array; headers: Headers }>
 }
@@ -70,9 +72,11 @@ export interface Client {
 export function makeClient(db: TestDb): Client {
   const app = createApp({ connect: () => db.sql })
   const cookies = new Map<string, string>()
-  const request: Client['request'] = async (method, path, body) => {
+  const request: Client['request'] = async (method, path, body, extraHeaders) => {
     const headers = new Headers()
     if (body !== undefined) headers.set('Content-Type', 'application/json')
+    if (method === 'PUT' && path === '/api/state') headers.set('If-Match', String(client.rev))
+    for (const [k, v] of Object.entries(extraHeaders ?? {})) headers.set(k, v)
     if (cookies.size) headers.set('Cookie', [...cookies].map(([k, v]) => `${k}=${v}`).join('; '))
     const res = await app.request(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }, db.env)
     for (const sc of res.headers.getSetCookie()) {
@@ -83,6 +87,7 @@ export function makeClient(db: TestDb): Client {
       else cookies.set(k, v)
     }
     const text = await res.text()
+    if (path === '/api/state' && res.status !== 409 && res.headers.get('X-State-Rev')) client.rev = Number(res.headers.get('X-State-Rev'))
     return { status: res.status, body: text ? JSON.parse(text) : null, headers: res.headers }
   }
   const raw: Client['raw'] = async (method, path, body, contentType) => {
@@ -92,7 +97,8 @@ export function makeClient(db: TestDb): Client {
     const res = await app.request(path, { method, headers, body }, db.env)
     return { status: res.status, bytes: new Uint8Array(await res.arrayBuffer()), headers: res.headers }
   }
-  return {
+  const client: Client = {
+    rev: 0,
     request,
     raw,
     cookies,
@@ -100,6 +106,7 @@ export function makeClient(db: TestDb): Client {
     put: (p, b) => request('PUT', p, b),
     post: (p, b) => request('POST', p, b),
   }
+  return client
 }
 
 export async function loggedIn(db: TestDb, username = 'ana'): Promise<Client> {

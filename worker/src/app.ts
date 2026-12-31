@@ -3,7 +3,7 @@ import type { Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import type { Sql } from 'postgres'
 import type { ZodType } from 'zod'
-import { loadState, replaceState, StateError } from './repository'
+import { loadState, replaceState, RevisionError, StateError } from './repository'
 import { AppStateSchema, Credentials, Registration } from './schemas'
 import { COOKIE_NAME, createToken, hashPassword, readToken, verifyPassword } from './security'
 
@@ -162,19 +162,31 @@ export function createApp(deps: Deps) {
   // ---------- dados do app ----------
   app.get('/api/state', requireUser, async (c) => {
     const data = await tx(c, (t) => loadState(t, c.var.user.id))
-    return data ? c.json(data) : c.body(null, 204)
+    // nunca reaproveitar uma resposta guardada: ela seria uma versão antiga dos dados
+    c.header('Cache-Control', 'no-store')
+    c.header('X-State-Rev', String(data?.rev ?? 0))
+    return data ? c.json(data.state) : c.body(null, 204)
   })
 
   app.put('/api/state', requireUser, async (c) => {
     const body = await parseBody(c, AppStateSchema)
     if (!body.ok) return json(c, 422, 'Estado inválido')
+    c.header('Cache-Control', 'no-store')
+    // sem a versão lida, o aparelho não sabe se está desatualizado (app antigo aberto): não grava
+    const expected = /^\d+$/.test(c.req.header('If-Match') ?? '') ? Number(c.req.header('If-Match')) : null
+    if (expected === null) return json(c, 409, 'Atualize a página para continuar salvando', 'stale')
     try {
-      await tx(c, (t) => replaceState(t, c.var.user.id, body.data))
+      const rev = await tx(c, (t) => replaceState(t, c.var.user.id, body.data, expected))
+      c.header('X-State-Rev', String(rev))
+      return c.json({ updatedAt: new Date().toISOString(), rev })
     } catch (e) {
+      if (e instanceof RevisionError) {
+        c.header('X-State-Rev', String(e.current))
+        return json(c, 409, e.message, 'conflict')
+      }
       if (e instanceof StateError) return json(c, 422, e.message)
       throw e
     }
-    return c.json({ updatedAt: new Date().toISOString() })
   })
 
   // ---------- fotos das notas ----------

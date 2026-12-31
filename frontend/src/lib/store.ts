@@ -1,22 +1,16 @@
 import type { StateApi } from './api'
 import type { AppState } from './types'
-import { HttpError } from './api'
+import { ConflictError, HttpError } from './api'
 import { ServiceError } from './failure'
-import { emptyState, hasData, mergeLocalInto, normalize } from './state'
+import { emptyState, hasData, mergeLocalInto, mergeStates, normalize, stable } from './state'
+
+export { stable }
 
 export const LS_KEY = 'cantinho-em-ordem-v1'
 const SYNC_KEY = 'cantinho-synced-v1'
+const BASE_KEY = 'cantinho-base-v1'
 const isUnauthorized = (e: unknown) => e instanceof HttpError && e.status === 401
 const SYNC_FAIL_MSG = 'Não consegui salvar na sua conta. Por enquanto seus dados ficam só neste aparelho.'
-
-/** JSON com chaves ordenadas: compara estados sem depender da ordem das chaves. */
-export function stable(v: unknown): string {
-  return JSON.stringify(v, (_k, val) =>
-    val && typeof val === 'object' && !Array.isArray(val)
-      ? Object.fromEntries(Object.entries(val).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : val,
-  )
-}
 
 const safeGet = (k: string) => {
   try {
@@ -57,6 +51,10 @@ export class Store {
   private retryMs: () => number
   private lsKey: string
   private syncKey: string
+  private baseKey: string
+  /** Cópia do que a conta tinha na última sincronização: serve de ponto de partida para juntar mudanças. */
+  private base: AppState | null = null
+  private conflicts = 0
   private writeTimer: ReturnType<typeof setTimeout> | null = null
   private lastSent = ''
   private connected = false
@@ -70,6 +68,7 @@ export class Store {
     const ns = opts.namespace ? `:${opts.namespace}` : ''
     this.lsKey = LS_KEY + ns
     this.syncKey = SYNC_KEY + ns
+    this.baseKey = BASE_KEY + ns
     this.onSyncFail = opts.onSyncFail ?? (() => {})
     this.debounceMs = opts.debounceMs ?? 500
     this.retryMs = opts.retryMs ?? (() => 1500 + Math.random() * 1500)
@@ -115,6 +114,11 @@ export class Store {
       if (s && Array.isArray(s.areas)) {
         this.state = s
         if (normalize(this.state)) this.saveLocal()
+        const b = safeGet(this.baseKey)
+        if (b) {
+          const parsed = JSON.parse(b) as AppState
+          if (parsed && Array.isArray(parsed.areas)) this.base = parsed
+        }
       }
     } catch {
       /* dados locais inválidos: começa do zero */
@@ -122,6 +126,10 @@ export class Store {
   }
   private saveLocal() {
     safeSet(this.lsKey, JSON.stringify(this.state))
+  }
+  private setBase(s: AppState) {
+    this.base = structuredClone(s)
+    safeSet(this.baseKey, JSON.stringify(s))
   }
   private wasSynced = () => safeGet(this.syncKey) === '1'
   private markSynced = () => safeSet(this.syncKey, '1')
@@ -133,6 +141,7 @@ export class Store {
     try {
       localStorage.removeItem(this.lsKey)
       localStorage.removeItem(this.syncKey)
+      localStorage.removeItem(this.baseKey)
     } catch {
       /* sem armazenamento */
     }
@@ -193,22 +202,40 @@ export class Store {
       return
     }
     const body = stable(remote)
-    if (first && !this.wasSynced() && hasData(this.state) && body !== stable(this.state)) {
+    if (first && !this.base && !this.wasSynced() && hasData(this.state) && body !== stable(this.state)) {
       // primeira conexão deste aparelho: junta o que existia aqui com o que está na conta
       const merged = mergeLocalInto(remote, this.state)
       normalize(merged)
       this.markSynced()
+      this.setBase(remote)
       this.state = merged
       this.commit()
       return
     }
     this.markSynced()
+    const changedHere = this.base ? stable(this.base) !== stable(this.state) : false
+    if (this.base && (this.writeTimer || changedHere)) {
+      // há mudanças daqui ainda não enviadas: junta com o que a conta tem agora, sem perder nenhum dos lados
+      const merged = mergeStates(this.base, this.state, remote)
+      normalize(merged)
+      this.setBase(remote)
+      this.lastSent = body
+      this.state = merged
+      if (stable(merged) === body) {
+        this.conflicts = 0
+        this.saveLocal()
+        this.emit()
+      } else this.commit()
+      return
+    }
     if (this.writeTimer || body === stable(this.state)) {
       this.lastSent = body
+      if (!this.writeTimer) this.setBase(remote)
       return
     }
     this.state = JSON.parse(JSON.stringify(remote))
     this.lastSent = body
+    this.setBase(remote)
     const nch = normalize(this.state)
     if (nch) {
       this.commit()
@@ -222,14 +249,27 @@ export class Store {
     this.writeTimer = null
     const body = stable(this.state)
     if (body === this.lastSent) return
+    const sent = structuredClone(this.state)
     try {
-      await this.api.save(this.state)
+      await this.api.save(sent)
       this.lastSent = body
+      this.setBase(sent)
       this.markSynced()
+      this.conflicts = 0
       this.failures = 0
       this.syncWarned = false
       this.setSyncError(null)
-    } catch (e) {
+    } catch (err) {
+      let e: unknown = err
+      if (e instanceof ConflictError && this.conflicts++ < 5) {
+        // outro aparelho salvou antes: busca o que há na conta, junta com o que mudou aqui e envia de novo
+        try {
+          this.applyRemote(await this.api.load(), false)
+          return
+        } catch (e2) {
+          e = e2
+        }
+      }
       console.error('sync: falha ao salvar', e)
       if (isUnauthorized(e)) return // sessão expirou: a tela de login assume
       this.notifySyncFail(e)
