@@ -1,12 +1,10 @@
 import { useApp } from '../app/context'
 import { Flower, IconCheck, IconGrip, IconNote, IconPlus } from '../components/icons'
-import { MoodPicker } from '../components/MoodPicker'
 import { SortableList } from '../components/SortableList'
 import type { SortGripProps } from '../components/SortableList'
 import { LinkedTasks, TaskTags } from '../components/taskParts'
 import { acceptsTasks, routineLabel, routineStatus, sortedAreas, taskAreas } from '../lib/areas'
 import { REPEAT_LABEL, evTimeText, eventsOn, isEvDone } from '../lib/events'
-import { MOOD_BACK_DAYS, MOOD_HOUR, moodDayLabel, pendingMoodDays } from '../lib/mood'
 import { sortedTasks } from '../lib/tasks'
 import type { Area, AreaStatus, MissedEvent, Routine, Task } from '../lib/types'
 import { fmtDayMonth, parseYmd, rel, ymd } from '../lib/time'
@@ -175,7 +173,6 @@ export function Inicio() {
   const tk = ymd(new Date())
   const evPend = eventsOn(state, tk).filter((e) => !isEvDone(e, tk))
   const missed = [...state.missed].sort((x, y) => x.date.localeCompare(y.date))
-  const moodDays = pendingMoodDays(state)
   const hr = new Date().getHours()
   const hi = hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite'
 
@@ -184,8 +181,7 @@ export function Inicio() {
     !evPend.length &&
     !due.length &&
     !tasks.length &&
-    !missed.length &&
-    !moodDays.length
+    !missed.length
 
   const areasNode = !state.areas.length ? (
     <div className="empty">
@@ -249,26 +245,6 @@ export function Inicio() {
     <p className="sub">Nenhum compromisso para hoje.</p>
   )
 
-  // o dia esquecido há mais tempo vem primeiro; ao preencher, aparece o seguinte
-  const moodNode = moodDays.length ? (
-    <div className="mood-sec">
-      <div className="sec-head">
-        <h2>Como foi seu dia</h2>
-        <Count n={moodDays.length} />
-        <InfoButton
-          text={`Uma vez por dia, a partir das ${MOOD_HOUR}h, escolha o emoji que combina com o seu dia. Um dia esquecido continua aqui por até ${MOOD_BACK_DAYS} dias, do mais antigo ao mais novo. O histórico fica na aba Humor.`}
-        />
-      </div>
-      <div className="area-row due mood-row">
-        <div className="area-txt">
-          <b>Preencher o dia</b>
-          <span className="late">{moodDayLabel(moodDays[0])}</span>
-        </div>
-        <MoodPicker date={moodDays[0]} />
-      </div>
-    </div>
-  ) : null
-
   return (
     <>
       <div className="hello">
@@ -284,7 +260,6 @@ export function Inicio() {
       </div>
       <div className="home-wrap">
         <div className="home-main">
-          {moodNode}
           {allClear ? (
             <div className="empty all-ok">
               <Flower className="flower g" />

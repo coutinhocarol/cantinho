@@ -11,7 +11,6 @@ export const emptyState = (): AppState => ({
   lists: { indicacoes: [], hobbies: [], compras: [] },
   notes: [],
   missed: [],
-  moods: [],
 })
 
 /**
@@ -27,7 +26,11 @@ export function normalize(s: AppState, now = new Date()): boolean {
   })
   if (!Array.isArray(s.notes)) s.notes = []
   if (!Array.isArray(s.missed)) s.missed = []
-  if (!Array.isArray(s.moods)) s.moods = []
+  // o humor saiu do app: descarta o que sobrou dele em dados antigos
+  if ('moods' in s) {
+    delete (s as unknown as Record<string, unknown>).moods
+    ch = true
+  }
   // a matriz de priorização saiu do app: descarta o que sobrou dela em dados antigos
   if ('reprioDate' in s) {
     delete (s as unknown as Record<string, unknown>).reprioDate
@@ -91,7 +94,6 @@ export const hasData = (st: AppState | null | undefined): boolean =>
     (st.tasks || []).length ||
     (st.events || []).length ||
     (st.notes || []).length ||
-    (st.moods || []).length ||
     Object.values(st.lists || {}).some((a) => (a || []).length)
   )
 
@@ -116,11 +118,6 @@ export function mergeLocalInto(remote: AppState, local: AppState): AppState {
   const haveMissed = ids(out.missed)
   ;(local.missed || []).forEach((x) => {
     if (!haveMissed.has(x.id)) out.missed.push(x)
-  })
-  out.moods = out.moods || []
-  const haveDays = new Set(out.moods.map((m) => m.date))
-  ;(local.moods || []).forEach((x) => {
-    if (!haveDays.has(x.date)) out.moods.push(x)
   })
   out.lists = out.lists || ({} as AppState['lists'])
   LIST_IDS.forEach((k) => {

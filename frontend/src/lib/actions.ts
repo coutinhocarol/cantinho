@@ -1,8 +1,7 @@
 import { areaById, routineById, routineLabel, routineStatus } from './areas'
-import { MOODS, canFillMood, moodDayLabel } from './mood'
 import { sortedTasks } from './tasks'
 import type { Store } from './store'
-import type { Area, AppState, CalEvent, ListId, ListItem, MoodId, Note, Period, Task } from './types'
+import type { Area, AppState, CalEvent, ListId, ListItem, Note, Period, Task } from './types'
 import { DAY, fmtDayMonth, fmtWhen, parseYmd, uid, ymd } from './time'
 
 type ToastFn = (msg: string, undo?: () => void) => void
@@ -18,7 +17,6 @@ export interface Actions {
   setPriority(list: ListId, itemId: string, priority: boolean): void
   confirmMissed(id: string): void
   reorderTasks(ids: string[]): void
-  setMood(date: string, mood: MoodId): void
   forceAll(): void
   forceDue(areaId: string, routineId: string): void
   reorderAreas(ids: string[]): void
@@ -218,17 +216,6 @@ export function createActions(store: Store, toast: ToastFn): Actions {
         ids.forEach((id, i) => {
           const t = d.tasks.find((x) => x.id === id)
           if (t) t.order = i + 1
-        }),
-      )
-    },
-
-    setMood(date, mood) {
-      if (!canFillMood(get(), date)) return
-      const { emoji } = MOODS.find((m) => m.id === mood)!
-      commit((d) => void d.moods.push({ date, mood }))
-      toast(`${moodDayLabel(date)} registrado: ${emoji}`, () =>
-        commit((d) => {
-          d.moods = d.moods.filter((m) => m.date !== date)
         }),
       )
     },

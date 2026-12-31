@@ -29,7 +29,6 @@ promessa guiou todas as decisões do produto.
 | **Bora**       | A tela do dia: compromissos de hoje, áreas a checar, todas as tarefas em aberto, na ordem que você escolher arrastando.                                                                        |
 | **Tarefas**    | Quadro por área da vida, com arrastar e soltar. A ordem das tarefas é a mesma da Bora.                                                                                                              |
 | **Calendário** | Visão de mês e de semana, com compromissos únicos ou que se repetem. Tarefas podem ser ligadas a um compromisso.                                                                                     |
-| **Humor**      | Como você se sentiu em cada dia: no fim do dia, um toque em 😊, 😐 ou 😞. O dia sem registro aparece na Bora, e o mês inteiro fica num calendário. |
 | **Áreas**      | Partes da rotina que pedem atenção periódica: "limpeza da casa a cada 3 dias", "finanças a cada 30 dias", "estudar toda sexta às 7h". Uma área pode ter várias rotinas, cada uma com a própria periodicidade (ex.: Quarto, com arrumação rápida todo dia e limpeza geral toda semana). Quando o prazo de uma rotina vence, ela aparece na Bora para ser checada. |
 | **Coisinhas**  | Listas leves: indicações (filmes, séries, livros), hobbies para testar e compras, separadas em prioritárias e não prioritárias (é só arrastar).                                                                                                                             |
 | **Notas**      | Páginas de texto, como no Notion: crie, busque e edite anotações, e cole fotos (Ctrl+V) no meio do texto. Tudo é guardado sozinho.                                                                   |
@@ -48,8 +47,8 @@ Bora). Cada lacuna virou uma regra:
 - **Nada some em silêncio.** Um compromisso que passou sem ser marcado como feito não é apagado:
   fica na Bora até a pessoa confirmar a exclusão. Vale também para cada dia perdido de um
   compromisso que se repete.
-- **A mensagem "Tudo certo por hoje" é honesta.** Só aparece quando compromissos, áreas, tarefas
-  e humor estão em dia.
+- **A mensagem "Tudo certo por hoje" é honesta.** Só aparece quando compromissos, áreas, tarefas e
+  compromissos perdidos estão em dia.
 - **O que está pendente continua pendente.** A Bora é calculada a partir da data de hoje: ficar
   dias sem abrir o app não perde nada, e a área mostra "pendente há 6 dias".
 - **Consistência de interface.** Revisei botões e textos para que a mesma ação tenha o mesmo nome e o

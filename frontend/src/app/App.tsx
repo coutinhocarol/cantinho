@@ -5,7 +5,6 @@ import type { Store } from '../lib/store'
 import { ymd } from '../lib/time'
 import { Areas } from '../views/Areas'
 import { Calendario } from '../views/Calendario'
-import { Humor } from '../views/Humor'
 import { Inicio } from '../views/Inicio'
 import { Listas } from '../views/Listas'
 import { Notas } from '../views/Notas'
@@ -20,7 +19,6 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'calendario', label: 'Calendário' },
   { id: 'listas', label: 'Coisinhas' },
   { id: 'notas', label: 'Notas' },
-  { id: 'humor', label: 'Humor' },
   { id: 'areas', label: 'Áreas' },
 ]
 
@@ -187,7 +185,6 @@ export default function App({
     calendario: <Calendario />,
     listas: <Listas />,
     notas: <Notas />,
-    humor: <Humor />,
     areas: <Areas />,
   }
 
